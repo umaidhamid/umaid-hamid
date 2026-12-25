@@ -10,7 +10,7 @@ import { PROJECTS } from "@/lib/content";
 import { ABOUT_Z, CAMERA, T, TALK, bookZ, live, range, smooth, type V3 } from "@/lib/story";
 import { ui, useUI, type Shot } from "@/lib/ui";
 import Hallway from "./scene/Hallway";
-import { roomHidden, warmup } from "./scene/kit";
+import { MOBILE, roomHidden, warmup } from "./scene/kit";
 import Room from "./scene/Room";
 import Umaid from "./scene/Umaid";
 import { beach } from "./scene/Outside";
@@ -19,14 +19,17 @@ import VisitorHand from "./scene/VisitorHand";
 // Lit by a sunrise over the sea (Umhlanga beach, Poly Haven, CC0): the low sun sits on the window side.
 export default function Scene() {
   // Quality steps down while the frame rate is low: 2 = sharp + ambient occlusion, 1 = plain, 0 = fewer pixels (slow laptops).
+  // Phones skip the effects pass altogether (full-screen passes on high-precision buffers are what phone GPUs
+  // are slowest at) and spend that on pixels instead: tone mapping comes from the renderer, edges from the GPU's
+  // own cheap multisampling, the vignette from CSS; their steps are only the resolution.
   const [tier, setTier] = useState(2);
   return (
     <Canvas
       shadows
       camera={{ fov: 55, near: 0.1, far: 600, position: CAMERA[0].pos }}
-      dpr={tier === 2 ? [1, 1.5] : tier === 1 ? 1 : 0.75}
-      gl={{ powerPreference: "high-performance", antialias: false }}
-      onCreated={({ gl }) => setTier(startTier(gl.getContext()))}
+      dpr={MOBILE ? [0.85, 1, 1.25][tier] : tier === 2 ? [1, 1.5] : tier === 1 ? 1 : 0.75}
+      gl={{ powerPreference: "high-performance", antialias: MOBILE }}
+      onCreated={({ gl }) => !MOBILE && setTier(startTier(gl.getContext()))}
     >
       {/* only judge the frame rate once loading and shader compiling are over */}
       <Monitor onDecline={() => setTier((t) => Math.max(0, t - 1))} />
@@ -45,27 +48,28 @@ export default function Scene() {
         <Warmup />
       </Suspense>
       <CameraRig />
-      {/* film look: contact shadows in corners and between objects, glow on lights, soft vignette */}
-      <EffectComposer multisampling={0}>
-        {tier === 2 ? <N8AO halfRes aoRadius={0.45} distanceFalloff={0.8} intensity={1.8} quality="performance" /> : <></>}
-        <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.2} intensity={0.55} />
-        <Vignette offset={0.25} darkness={0.5} />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-        {tier === 0 ? <FXAA /> : <SMAA />}
-      </EffectComposer>
+      {/* film look: contact shadows in corners and between objects, glow on lights, soft vignette (not on phones, see above) */}
+      {!MOBILE && (
+        <EffectComposer multisampling={0}>
+          {tier === 2 ? <N8AO halfRes aoRadius={0.45} distanceFalloff={0.8} intensity={1.8} quality="performance" /> : <></>}
+          <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.2} intensity={0.55} />
+          <Vignette offset={0.25} darkness={0.5} />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+          {tier === 0 ? <FXAA /> : <SMAA />}
+        </EffectComposer>
+      )}
     </Canvas>
   );
 }
 
 /**
- * Where quality starts: phones and integrated laptop graphics begin a step or two lower, so the
- * frame-rate monitor doesn't have to step down (and stutter) right as the visit begins.
+ * Where quality starts on computers: integrated laptop graphics begin a step or two lower, so the
+ * frame-rate monitor doesn't have to step down (and stutter) right as the visit begins. (Phones have their own path.)
  */
 function startTier(ctx: WebGLRenderingContext | WebGL2RenderingContext) {
   const info = ctx.getExtension("WEBGL_debug_renderer_info");
   const gpu = String(info ? ctx.getParameter(info.UNMASKED_RENDERER_WEBGL) : ctx.getParameter(ctx.RENDERER)).toLowerCase();
-  const phone = window.matchMedia("(pointer: coarse)").matches;
-  if (phone || /mali|adreno|powervr|apple gpu|swiftshader|llvmpipe/.test(gpu)) return 0;
+  if (/mali|adreno|powervr|apple gpu|swiftshader|llvmpipe/.test(gpu)) return 0;
   if (/intel|uhd|iris|hd graphics|radeon\(tm\) graphics|vega \d graphics/.test(gpu)) return 0; // laptop graphics: smooth first
   return 2;
 }
@@ -111,6 +115,7 @@ function Warmup() {
   useEffect(() => {
     let alive = true;
     const offscreen = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType });
+    const target = MOBILE ? null : offscreen; // phones draw straight to the screen (no effects pipeline)
     scene.traverse((o) => {
       const m = (o as THREE.Mesh).material;
       if (!m) return;
@@ -135,7 +140,7 @@ function Warmup() {
       await frames(4);
       // shadows are drawn before the lights are counted each frame, so draw twice in a row: the second shadow
       // pass sees the real light setup and compiles the shadow shader the visit will actually use
-      gl.setRenderTarget(offscreen);
+      gl.setRenderTarget(target);
       for (let i = 0; i < 2; i++) {
         gl.shadowMap.needsUpdate = true;
         gl.render(scene, camera);
@@ -147,7 +152,7 @@ function Warmup() {
       await frames(3);
       if (alive) ui.set({ ready: true });
     };
-    gl.setRenderTarget(offscreen); // compile the offscreen variants the effects pipeline uses
+    gl.setRenderTarget(target); // compile the variants the visit draws with: offscreen for the effects pipeline
     const compiling = gl.compileAsync(scene, camera);
     gl.setRenderTarget(null);
     compiling.then(done, done);
@@ -186,9 +191,10 @@ function ShadowUpdates() {
     const p = live.current;
     // once as the door opens (from the doorway the sun's shadows are far off); inside, every third frame while
     // he only types, and every other frame once he turns to you and talks with his hands
+    // (phones half as often: each update draws everything that casts a shadow once more)
     const n = ++frame.current;
-    const moving = (!!ui.get().talk || p > T.turn[0] - 0.01) && n % 2 === 0; // 30 a second: looks the same as every frame
-    const inside = p > T.doorOpen[1] && n % 3 === 0;
+    const moving = (!!ui.get().talk || p > T.turn[0] - 0.01) && n % (MOBILE ? 4 : 2) === 0; // 30 a second: looks the same as every frame
+    const inside = p > T.doorOpen[1] && n % (MOBILE ? 8 : 3) === 0;
     if ((!hidden && was.current) || moving || inside) gl.shadowMap.needsUpdate = true;
     was.current = hidden;
   });
@@ -321,7 +327,7 @@ function CameraRig() {
     camera.lookAt(dir.add(pos));
     camera.rotateX(d.pitch + live.py * 0.035);
     // the camera moves without the pointer moving: re-check what's under the cursor now and then
-    if (inside.current && ++frame.current % 4 === 0) events.update?.();
+    if (!MOBILE && inside.current && ++frame.current % 4 === 0) events.update?.(); // touch screens have no hover
     // keep at least ~60° of width on tall phone screens
     const cam = camera as THREE.PerspectiveCamera;
     const fov = THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan(TAN_30 / (size.width / size.height))), 55, 85);

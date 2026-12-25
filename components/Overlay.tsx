@@ -195,9 +195,12 @@ export default function Overlay() {
       )}
 
       {looking && node?.choices && (
-        <div className="fade-in absolute bottom-8 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/15 bg-black/60 py-2 pr-2 pl-5 text-sm backdrop-blur-md">
-          <span>Drag to look around · click things to use them</span>
-          <button onClick={() => choose(node.choices![0])} className={`${pill} bg-white/15`}>
+        <div className="fade-in absolute bottom-8 left-1/2 flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-3xl border border-white/15 bg-black/60 py-2 pr-2 pl-5 text-sm backdrop-blur-md sm:rounded-full">
+          <span>
+            Drag to look around · <span className="sm:hidden">tap</span>
+            <span className="hidden sm:inline">click</span> things to use them
+          </span>
+          <button onClick={() => choose(node.choices![0])} className={`${pill} shrink-0 bg-white/15 whitespace-nowrap`}>
             Done looking
           </button>
         </div>
@@ -212,9 +215,12 @@ export default function Overlay() {
 
       {holding && <div className="fade-in absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,transparent_28%,rgba(0,0,0,0.55)_100%)]" />}
       {holding && (
-        <div className="fade-in absolute bottom-8 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/15 bg-black/60 py-2 pr-2 pl-5 text-sm backdrop-blur-md">
-          <span>Drag to turn it · click anywhere or press Esc to put it back</span>
-          <button onClick={() => ui.set({ inspect: null })} className={`${pill} bg-white/15`}>
+        <div className="fade-in absolute bottom-8 left-1/2 flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-3xl border border-white/15 bg-black/60 py-2 pr-2 pl-5 text-sm backdrop-blur-md sm:rounded-full">
+          <span>
+            Drag to turn it · <span className="sm:hidden">tap anywhere to put it back</span>
+            <span className="hidden sm:inline">click anywhere or press Esc to put it back</span>
+          </span>
+          <button onClick={() => ui.set({ inspect: null })} className={`${pill} shrink-0 bg-white/15 whitespace-nowrap`}>
             Put it back
           </button>
         </div>

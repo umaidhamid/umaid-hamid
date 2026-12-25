@@ -4,13 +4,14 @@ import { useTexture } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { roomHidden } from "./kit";
+import { MOBILE, roomHidden } from "./kit";
 
 // What you see through the glass wall: a sunset beach with waves rolling in and a palm swaying
 // (free Mixkit stock clip #44499, cut into a seamless 9 s loop). It plays on a huge screen far outside
 // the window, so it barely shifts as you move around the room, just like a real view would.
 
-const SRC = "/views/beach-loop.mp4";
+// phones get a 360p copy: a seventh of the download, and far less to decode and send to the GPU every frame
+const SRC = MOBILE ? "/views/beach-loop-360.mp4" : "/views/beach-loop.mp4";
 const POSTER = "/views/beach-poster.webp";
 const DIST = 60; // meters beyond the glass
 const VW = 180; // the clip's width on that screen (m); its height follows its 16:9 shape

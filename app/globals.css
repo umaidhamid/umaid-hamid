@@ -21,7 +21,31 @@ body {
   }
 }
 
+/* phones skip the 3D effects pass (see Scene), so their soft vignette is drawn here instead, for free */
+.screen-vignette {
+  display: none;
+}
+@media (pointer: coarse) {
+  .screen-vignette {
+    position: absolute;
+    inset: 0;
+    display: block;
+    background: radial-gradient(ellipse 75% 70% at 50% 48%, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
+    pointer-events: none;
+  }
+}
+
 /* ---------- loading screen ---------- */
+
+/* Nothing can move until the room is ready: no scrolling while the loading screen is up (this works from the first
+   paint, before any script has loaded), and no taps, swipes or pinches reach what's underneath. */
+html:has(.loading-screen) {
+  overflow: hidden;
+}
+.loading-screen {
+  touch-action: none;
+  overscroll-behavior: none;
+}
 
 .loading-glow {
   background: radial-gradient(60% 50% at 50% 55%, rgba(255, 196, 120, 0.1), transparent 70%);

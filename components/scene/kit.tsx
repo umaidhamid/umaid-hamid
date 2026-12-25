@@ -94,6 +94,9 @@ export function Model({ url, shadow = false, ...props }: { url: string; shadow?:
 /** While the loading screen warms up, everything is drawn (nothing hidden), so every shader and mesh gets ready. */
 export const warmup = { all: false };
 
+/** Phones and tablets (touch-first): a lighter way to draw the same scene, sharper and smoother there (see Scene). */
+export const MOBILE = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+
 /** The room can't be seen from the hallway until the door starts to open. */
 export const roomHidden = () => !ui.get().talk && live.current < T.doorOpen[0] - 0.002;
 /** The hallway can't be seen once you're inside facing the room (unless you turn around in "look around"). */

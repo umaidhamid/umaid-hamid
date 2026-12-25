@@ -101,7 +101,9 @@ public/                   models, textures, HDRI, beach video, project screensho
   - Static meshes are merged per material (`<Static>`).
   - Shaders and textures are warmed up behind the loading screen.
   - Shadows only update while something moves.
-  - Intel and phone GPUs start at a lower resolution, and quality drops further if the frame rate does.
+  - Integrated laptop GPUs start at a lower resolution, and quality drops further if the frame rate does.
+  - Phones and tablets get their own lighter path: no effects pass, the GPU's own antialiasing, a CSS vignette, lighter shadows and a 360p beach video. That lets them render sharper than before.
+- **Loading:** nothing can move until the room is ready. Scrolling is locked from the first paint, taps are blocked until the loading screen has faded, and every visit starts at the door.
 - **The contact form** (`app/api/contact/route.ts`) is protected in layers:
   - It only accepts posts from the site's own pages.
   - It takes JSON up to 8 KB.

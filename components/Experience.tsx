@@ -24,8 +24,11 @@ export default function Experience() {
       live.mx = (e.clientX / window.innerWidth) * 2 - 1;
       live.my = 1 - (e.clientY / window.innerHeight) * 2;
     };
+    // every visit starts at the door: a reload or a swipe made while the page was loading doesn't skip ahead
+    history.scrollRestoration = "manual";
+    window.scrollTo(0, 0);
     onScroll();
-    live.current = live.target; // no fly-through when the page opens mid-story
+    live.current = live.target;
 
     // One loop eases progress toward the scroll position; the scene, overlay and sound all read it.
     let raf = 0;
@@ -60,6 +63,7 @@ export default function Experience() {
     <main style={{ height: `${SCROLL_SCREENS * 100}vh` }}>
       <div className="fixed inset-0">
         <Scene />
+        <div className="screen-vignette" aria-hidden />
       </div>
       <Overlay />
       <Loading />

@@ -11,7 +11,7 @@ import { ui } from "@/lib/ui";
 import LuxuryDesk from "./Desk";
 import { Art, Books, Fluted, GlassWall, LedStrip, Pendants, Rug, Turntable } from "./Details";
 import { Inspectable, Interactive, Occluder } from "./Interactive";
-import { CEILING, GREIGE, Label, MODELS, Model, Static, blackMetal, brass, roomHidden, useCull, usePBR } from "./kit";
+import { CEILING, GREIGE, Label, MODELS, MOBILE, Model, Static, blackMetal, brass, roomHidden, useCull, usePBR } from "./kit";
 import { CoffeeTableDecor, Fireplace, Ukulele, VintageCamera, WallPanel } from "./Lounge";
 import BeachView from "./Outside";
 import { SkillsScreen, SwitchPanel, WallClock, WateringCan } from "./Props";
@@ -229,7 +229,7 @@ function Lights() {
         intensity={950}
         color="#ffb46e"
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={MOBILE ? [512, 512] : [1024, 1024]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.02}
         shadow-camera-near={2}
