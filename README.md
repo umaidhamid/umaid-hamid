@@ -89,6 +89,7 @@ lib/
   ui.ts                   shared state between the 3D scene and the HTML overlay
   sound.ts                sound design (Web Audio)
 public/                   models, textures, HDRI, beach video, project screenshots
+avatar/model.glb          the original avatar export; the site loads its compressed copy, public/models/umaid.glb
 ```
 
 ## How it works

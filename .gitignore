@@ -42,6 +42,3 @@ next-env.d.ts
 
 # browser screenshots from testing
 .playwright-mcp
-
-# the original avatar export (11 MB, unused: the site loads the compressed public/models/umaid.glb)
-/avatar
