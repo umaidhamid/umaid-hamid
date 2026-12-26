@@ -2,7 +2,7 @@
 
 An interactive portfolio you walk into. Knock on the door, step into a beach-side penthouse and talk to Umaid's 3D avatar. Your choices in the conversation lead to diaries with his story and projects, a skills screen, a contact card and a game of chess.
 
-![The room, seen from above](public/projects/this-room.webp)
+![Umaid's avatar waving from his desk](public/projects/this-room.webp)
 
 **Site:** [umaidhamid.in](https://umaidhamid.in) · **Built with:** Next.js 16, React 19, TypeScript, three.js with React Three Fiber, Tailwind CSS 4, Web Audio, Resend
 
@@ -62,6 +62,7 @@ Reply-to is always the visitor's own address, so pressing Reply in your inbox an
 | ------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Name, role, intro line, links               | `PROFILE` in `lib/content.ts`                                                        |
 | The About-me diary                          | `ABOUT` in `lib/content.ts`                                                          |
+| The photo in the About diary                | `public/about/umaid.webp`, a 4:5 portrait                                            |
 | Projects (up to 7 fit on the shelf)         | `PROJECTS` in `lib/content.ts`, plus a 1200×750 WebP screenshot in `public/projects/` |
 | Skills (the TV and the panel)               | `SKILL_GROUPS` in `lib/content.ts`                                                   |
 | What Umaid says, and the visitor's choices  | `lib/talk.ts`                                                                        |

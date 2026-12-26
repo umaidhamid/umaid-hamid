@@ -18,6 +18,14 @@ function aboutPages(): ReactNode[] {
       <p className="mt-5 font-serif text-stone-600 italic">{PROFILE.role} developer</p>
       <p className="mt-1 font-serif text-sm text-stone-500">{PROFILE.location}</p>
     </div>,
+    // his photo, taped in on a page of its own; on a laptop it faces "Hello, stranger."
+    <div key="photo" className="flex h-full items-center justify-center">
+      <figure className="relative w-4/5 -rotate-2 bg-white p-2.5 pb-11 shadow-lg">
+        <div className="aspect-4/5 w-full bg-stone-200 bg-cover bg-center" style={{ backgroundImage: "url(/about/umaid.webp)" }} role="img" aria-label={`Photo of ${PROFILE.name}`} />
+        <figcaption className="font-hand absolute inset-x-0 bottom-1.5 text-center text-2xl text-stone-600">That&apos;s me</figcaption>
+        <span className="diary-tape -top-3 left-1/2 -translate-x-1/2 rotate-3" aria-hidden />
+      </figure>
+    </div>,
     <div key="intro" className="flex h-full flex-col justify-center">
       <p className="font-hand text-5xl text-stone-800">Hello, stranger.</p>
       <p className="mt-5 font-serif text-lg leading-8 text-stone-700">{PROFILE.oneLiner}</p>
