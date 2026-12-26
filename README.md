@@ -14,9 +14,11 @@ An interactive portfolio you walk into. Knock on the door, step into a beach-sid
 - **Skills:** a wall TV and an on-screen panel that stay in sync.
 - **Contact:** a business card that flips over, and a *Write to me* form that emails Umaid.
 - **Chess:** live ratings from Chess.com and a one-click challenge.
-- **Look around:** drag to look. The light switches, curtains, record player, fireplace, doorbell and ukulele all work, and some objects can be picked up.
-- **Sound:** made in code with the Web Audio API: knocks, footsteps, waves, the fire and music. It's off until the visitor turns it on.
-- **Phones:** back and forward buttons on the left step through the story, and the diaries show one page at a time, turned with a swipe.
+- **Look around:** drag (or swipe) to look, and pinch to zoom in and out (on a laptop: pinch the trackpad, or scroll in *Look around*). The light switches, curtains, record player, fireplace, doorbell and ukulele all work, and some objects can be picked up.
+- **Sound:** made in code with the Web Audio API: knocks, footsteps, waves, the fire and music. It's off until the visitor turns it on, and the music stays off until they ask for it: once they're inside, a notification offers it, and the record player turns it on and off.
+- **Voiceover:** with the sound on, every line is spoken by the browser's own speech engine (Web Speech API). Umaid and the visitor each have their own voice, the most natural ones the device offers (an Indian English man for Umaid where there is one). They take turns, and the music dips while they talk.
+- **Phones:** back and forward buttons on the left step through the story. In the room a swipe looks around and two fingers zoom, the answers sit two to a row, and the diaries show one page at a time, turned with a swipe.
+- **Without 3D:** search engines, link previews and screen readers get the whole portfolio as plain HTML (`components/Profile.tsx`). A device that can't show 3D, or a room that fails to start, gets it as a page instead of a loading screen that never ends. Shared links show `app/opengraph-image.jpg`.
 
 ## Getting started
 
@@ -75,6 +77,7 @@ Keep each project feature under about 44 characters so it fits on one line of th
 ```
 app/
   page.tsx, layout.tsx, globals.css
+  opengraph-image.jpg     the picture shown when the link is shared
   api/contact/route.ts    contact form: validates the message and sends it through Resend
 components/
   Experience.tsx          turns scroll into story progress; mounts the scene and the overlay
@@ -82,13 +85,15 @@ components/
   Overlay.tsx             the HTML layer: dialogue, choices, nav and panels
   scene/                  the 3D world: Hallway, Room, Desk, Lounge, Props, Details, Outside (beach),
                           Umaid (avatar), VisitorHand, Interactive (hover, click, pick up), kit (shared helpers)
-  ui/                     Book (diaries), SkillsPanel, ContactCard, MessageForm, ChessCard, Stepper, Loading
+  ui/                     Book (diaries), SkillsPanel, ContactCard, MessageForm, ChessCard, Stepper, MusicToast, Loading
+  Profile.tsx             the portfolio as plain HTML: for search engines and screen readers, and devices without 3D
 lib/
   content.ts              all the text: profile, about, projects, skills
   story.ts                arrival timeline, scripted lines and camera path
   talk.ts                 the conversation graph
   ui.ts                   shared state between the 3D scene and the HTML overlay
   sound.ts                sound design (Web Audio)
+  voice.ts                the voiceover (Web Speech API): picks the voices, speaks each line, takes turns
 public/                   models, textures, HDRI, beach video, project screenshots
 avatar/model.glb          the original avatar export; the site loads its compressed copy, public/models/umaid.glb
 ```
@@ -108,6 +113,9 @@ avatar/model.glb          the original avatar export; the site loads its compres
   - The canvas is 100vh tall, so on phones it reaches behind the browser's bars and isn't resized each time they slide in or out while scrolling.
   - While a diary or card is open, the 3D scene stops drawing (the skills panel keeps it running for the wall TV).
   - Frosted glass (backdrop blur) is used only with a mouse: on phones, blurring the moving 3D view every frame costs too much.
+  - Frames are drawn at the full rate while anything moves (scrolling, a camera glide, a drag or pinch, Umaid gesturing) or the visitor has just interacted, and at half rate while the picture is still, so phones stay cool instead of slowing themselves down. Phones that have dropped to the lowest quality settle at a steady 30 a second. The frame rate is judged on full-rate frames only.
+  - The HTML overlay re-renders every frame only while a line is typing out.
+- **The room reveal** is one continuous camera move along a smooth curve through its waypoints, easing in and out only at its ends.
   - A diary page turn changes nothing but CSS transforms frame to frame, so no page is re-rendered or repainted while it turns.
 - **Loading:** nothing can move until the room is ready. Scrolling is locked from the first paint, taps are blocked until the loading screen has faded, and every visit starts at the door.
 - **The contact form** (`app/api/contact/route.ts`) is protected in layers:

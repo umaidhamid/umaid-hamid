@@ -21,6 +21,17 @@ body {
   }
 }
 
+/* a notification sliding in */
+.toast-in {
+  animation: toast-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+
 /* phones skip the 3D effects pass (see Scene), so their soft vignette is drawn here instead, for free */
 .screen-vignette {
   display: none;
@@ -33,6 +44,26 @@ body {
     background: radial-gradient(ellipse 75% 70% at 50% 48%, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
     pointer-events: none;
   }
+}
+
+/* ---------- the plain page (Profile.tsx) ---------- */
+
+/* Always in the page for search engines, link previews and screen readers; shown when the device can't do 3D. */
+.profile-note {
+  display: none;
+}
+html.no-webgl .profile {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
+}
+html.no-webgl .profile-note {
+  display: block;
 }
 
 /* ---------- loading screen ---------- */
@@ -422,6 +453,7 @@ html:has(.loading-screen) {
 
 @media (prefers-reduced-motion: reduce) {
   .fade-in,
+  .toast-in,
   .loading-glow,
   .animate-bounce {
     animation: none;

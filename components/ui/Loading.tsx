@@ -32,7 +32,7 @@ export default function Loading() {
       <div className="loading-glow pointer-events-none absolute inset-0" />
       <div className="relative text-center">
         <p className="text-[10px] tracking-[0.4em] text-amber-200/70 uppercase sm:text-[11px] sm:tracking-[0.55em]">Welcome to the studio of</p>
-        <h1 className="mt-4 text-2xl font-light tracking-[0.22em] text-white sm:text-5xl sm:tracking-[0.32em]">{PROFILE.name.toUpperCase()}</h1>
+        <p className="mt-4 text-2xl font-light tracking-[0.22em] text-white sm:text-5xl sm:tracking-[0.32em]">{PROFILE.name.toUpperCase()}</p>
         <div className="mx-auto mt-10 h-px w-64 overflow-hidden bg-white/10">
           <div className="h-full bg-gradient-to-r from-amber-100 via-amber-300 to-amber-500 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(3, loaded)}%` }} />
         </div>

@@ -1,5 +1,6 @@
 import { T, range } from "./story";
 import { ui } from "./ui";
+import { voice } from "./voice";
 
 // Every sound is synthesized with the Web Audio API, so there are no audio files to download or license.
 // Browsers only allow sound after a click, so it starts when the visitor presses the Sound button.
@@ -26,7 +27,7 @@ class Sound {
   private timer = 0;
   private last = -1;
   private nextKey = 0;
-  private musicOn = true;
+  private musicOn = false; // the visitor puts the music on (see ui.music)
   private waves!: GainNode; // ocean outside the window
   private fire!: GainNode; // the fireplace's soft roar
   private nextCrackle = 0;
@@ -37,11 +38,13 @@ class Sound {
     void this.ctx!.resume();
     this.enabled = true;
     this.master.gain.setTargetAtTime(0.9, this.ctx!.currentTime, 0.3);
+    voice.unlock(); // the voiceover comes on with the sound (this always runs from a click)
   }
 
   disable() {
     this.enabled = false;
     if (this.ctx) this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
+    voice.stop();
   }
 
   /** The record player: turns the ambient music on or off. */
@@ -151,16 +154,17 @@ class Sound {
     for (const [a, b, steps] of T.walks) {
       if (forward && p < b && Math.floor(range(p, a, b) * steps) > Math.floor(range(prev, a, b) * steps)) this.step(a < 0.1);
     }
-    // the music is muffled behind the closed door and opens up as it swings
+    // the music is muffled behind the closed door and opens up as it swings; it dips while someone talks
     const open = range(p, T.doorOpen[0], T.doorOpen[1]);
     const now = this.ctx.currentTime;
-    this.pad.gain.setTargetAtTime((0.03 + 0.05 * open) * (this.musicOn ? 1 : 0), now, 0.4);
+    const duck = voice.busy ? 0.4 : 1;
+    this.pad.gain.setTargetAtTime((0.03 + 0.05 * open) * (this.musicOn ? 1 : 0) * duck, now, 0.4);
     this.padFilter.frequency.setTargetAtTime(380 + 1400 * open, now, 0.4);
 
     // inside: the sea through the open curtains, the fire crackling
     const { curtains, fire } = ui.get();
     const inside = p > T.doorOpen[0] + 0.01;
-    this.waves.gain.setTargetAtTime(inside ? (curtains ? 0.05 : 0.018) : 0, now, 0.8);
+    this.waves.gain.setTargetAtTime((inside ? (curtains ? 0.05 : 0.018) : 0) * (voice.busy ? 0.6 : 1), now, 0.8);
     this.fire.gain.setTargetAtTime(inside && fire ? 0.05 : 0, now, 0.5);
     if (inside && fire && performance.now() > this.nextCrackle) {
       this.burst(2500 + Math.random() * 3000, 4, 0.012 + Math.random() * 0.02, 0.025 + Math.random() * 0.05);

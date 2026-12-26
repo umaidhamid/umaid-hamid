@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect } from "react";
+import { Component, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { sound } from "@/lib/sound";
 import { INTRO_END, SCROLL_SCREENS, live } from "@/lib/story";
 import { go } from "@/lib/talk";
@@ -12,9 +12,44 @@ import Loading from "./ui/Loading";
 // The 3D scene only runs in the browser and is the heaviest part, so it loads on its own.
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 
+// Can this browser draw 3D? Checked once, with a throwaway context that's released straight away.
+let webglOk: boolean | undefined;
+function hasWebGL() {
+  if (webglOk === undefined) {
+    try {
+      const c = document.createElement("canvas");
+      const gl = c.getContext("webgl2") ?? c.getContext("webgl");
+      webglOk = !!gl;
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch {
+      webglOk = false;
+    }
+  }
+  return webglOk;
+}
+const once = () => () => {};
+
+/** If the room fails to start (a model that won't load, a graphics driver that gives up), the visitor gets the
+ * plain page (Profile) instead of a loading screen that never ends. */
+class Fallback extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    document.documentElement.classList.add("no-webgl");
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 // This component never re-renders while scrolling: progress lives outside React (in `live`),
 // so the 3D scene isn't rebuilt every frame. The overlay subscribes to progress by itself.
 export default function Experience() {
+  const webgl = useSyncExternalStore(once, hasWebGL, () => true); // the server assumes 3D; the browser checks
+  useEffect(() => void document.documentElement.classList.toggle("no-webgl", !webgl), [webgl]);
+
   useEffect(() => {
     const onScroll = () => {
       const max = document.documentElement.scrollHeight - window.innerHeight;
@@ -61,7 +96,9 @@ export default function Experience() {
     };
   }, []);
 
+  if (!webgl) return null; // no 3D here: the plain page shows instead (see Profile)
   return (
+    <Fallback>
     <main style={{ height: `${SCROLL_SCREENS * 100}vh` }}>
       {/* 100vh, the tallest the screen gets: on phones the 3D view reaches behind the browser's bars (no dark band
           under them), and the canvas isn't resized and re-allocated each time they slide in or out while scrolling */}
@@ -72,5 +109,6 @@ export default function Experience() {
       <Overlay />
       <Loading />
     </main>
+    </Fallback>
   );
 }

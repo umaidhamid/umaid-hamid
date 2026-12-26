@@ -6,9 +6,11 @@ import { sound } from "@/lib/sound";
 import { DIALOGUE, INTRO_END, live, range } from "@/lib/story";
 import { NODES, TYPE_SPEED, choose, closePanel, go } from "@/lib/talk";
 import { ui, useUI } from "@/lib/ui";
+import { voice } from "@/lib/voice";
 import Book from "./ui/Book";
 import ChessCard from "./ui/ChessCard";
 import ContactCard from "./ui/ContactCard";
+import MusicToast from "./ui/MusicToast";
 import SkillsPanel from "./ui/SkillsPanel";
 import Stepper from "./ui/Stepper";
 
@@ -43,26 +45,31 @@ function useProgress() {
   return p;
 }
 
-/** The time; refreshed every frame while `fast` (lines typing out), otherwise twice a second. */
-function useNow(fast: boolean) {
+/**
+ * The time: refreshed every frame until `until` (while a line types out), then twice a second. Re-rendering the
+ * overlay every frame while nothing on it moves was a steady cost on phones all through the conversation.
+ */
+function useNow(until: number) {
   const [now, setNow] = useState(0);
   useEffect(() => {
     let raf = 0;
     let id = 0;
-    if (fast) {
-      const tick = () => {
-        setNow(performance.now());
-        raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
-    } else id = window.setInterval(() => setNow(performance.now()), 500);
+    const tick = () => {
+      const t = performance.now();
+      setNow(t);
+      if (t < until) raf = requestAnimationFrame(tick);
+      else id = window.setInterval(() => setNow(performance.now()), 500);
+    };
+    raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
       window.clearInterval(id);
     };
-  }, [fast]);
+  }, [until]);
   return now;
 }
+
+const typing = (text: string) => (text.length / TYPE_SPEED) * 1000; // how long a line takes to type out, ms
 
 export default function Overlay() {
   const p = useProgress();
@@ -74,8 +81,16 @@ export default function Overlay() {
   const said = useUI((s) => s.say);
   const panel = useUI((s) => s.panel);
   const ready = useUI((s) => s.ready);
-  const now = useNow((!!talk || !!said) && !panel && !holding);
+  // frame by frame only while something types out: his line (and the look-around hint after it), the visitor's
+  // answer, an extra line
+  const saying = talk ? NODES[talk.node] : null;
+  const until =
+    panel || holding
+      ? 0
+      : Math.max(talk && saying ? talk.at + typing(saying.say) + 2600 : 0, heard ? heard.at + 800 : 0, said ? said.at + Math.max(typing(said.text), 3200) : 0);
+  const now = useNow(until);
   const [fading, setFading] = useState(false);
+  const [coarse] = useState(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches); // a touch screen
   const tip = useRef<HTMLDivElement>(null);
 
   // the hover label follows the cursor
@@ -94,10 +109,12 @@ export default function Overlay() {
     return () => window.clearTimeout(id);
   }, [said]);
 
-  // no scrolling while loading, holding something or reading a diary (scrolling up would walk you out)
+  // no scrolling while loading, holding something or reading a diary (scrolling up would walk you out); on a touch
+  // screen not during the conversation either: there a swipe looks around the room (the back button leaves)
+  const talking = !!talk;
   useEffect(() => {
-    document.documentElement.style.overflow = !ready || holding || panel ? "hidden" : "";
-  }, [ready, holding, panel]);
+    document.documentElement.style.overflow = !ready || holding || panel || (talking && coarse) ? "hidden" : "";
+  }, [ready, holding, panel, talking, coarse]);
 
   const toggleSound = () => {
     if (soundOn) sound.disable();
@@ -118,25 +135,40 @@ export default function Overlay() {
     }, 380);
   };
 
-  // what's being said right now
+  // what's being said right now (each line has a key, so the voiceover speaks it once)
   const node = talk ? NODES[talk.node] : null;
-  let line: { who: string; text: string; shown: number } | null = null;
+  let line: { key: string; who: string; text: string; shown: number } | null = null;
   let choicesReady = false;
   if (node && talk) {
-    if (heard && heard.at >= talk.at && now - heard.at < 800) line = { who: "You", text: heard.text, shown: 1 };
-    else if (said && said.at >= talk.at && now < said.at + 3200) line = { who: PROFILE.firstName, text: said.text, shown: (now - said.at) / ((said.text.length / TYPE_SPEED) * 1000) };
+    if (heard && heard.at >= talk.at && now - heard.at < 800) line = { key: `h${heard.at}`, who: "You", text: heard.text, shown: 1 };
+    else if (said && said.at >= talk.at && now < said.at + 3200)
+      line = { key: `s${said.at}`, who: PROFILE.firstName, text: said.text, shown: (now - said.at) / ((said.text.length / TYPE_SPEED) * 1000) };
     else {
       const shown = (now - talk.at) / ((node.say.length / TYPE_SPEED) * 1000);
-      line = { who: PROFILE.firstName, text: node.say, shown };
+      line = { key: `n${talk.node}${talk.at}`, who: PROFILE.firstName, text: node.say, shown };
       choicesReady = shown >= 1 && !heard;
     }
   } else {
-    const scripted = DIALOGUE.find((l) => p >= l.from && p < l.to);
+    const i = DIALOGUE.findIndex((l) => p >= l.from && p < l.to);
+    const scripted = DIALOGUE[i];
     if (said && now >= said.at && now < said.at + 3200)
-      line = { who: said.who ?? PROFILE.firstName, text: said.text, shown: (now - said.at) / ((said.text.length / TYPE_SPEED) * 1000) };
-    else if (scripted) line = { who: scripted.who, text: scripted.text, shown: range(p, scripted.from, scripted.from + (scripted.to - scripted.from) * 0.35) };
+      line = { key: `s${said.at}`, who: said.who ?? PROFILE.firstName, text: said.text, shown: (now - said.at) / ((said.text.length / TYPE_SPEED) * 1000) };
+    else if (scripted) line = { key: `d${i}`, who: scripted.who, text: scripted.text, shown: range(p, scripted.from, scripted.from + (scripted.to - scripted.from) * 0.35) };
   }
   const looking = talk?.node === "look" && choicesReady && now - talk.at > (node!.say.length / TYPE_SPEED) * 1000 + 2500;
+
+  // the voiceover: each line is spoken as it starts to appear, while the sound is on. Going forward through the
+  // arrival (and from its last line into the first question) one line lets the one before finish: it's one speech.
+  const spoken = soundOn && line && line.shown > 0 ? line : null;
+  const [vKey, vText, vWho] = [spoken?.key, spoken?.text, spoken?.who];
+  const lastKey = useRef("");
+  useEffect(() => {
+    if (!vKey || !vText || !vWho) return;
+    const prev = lastKey.current;
+    const onward = prev[0] === "d" && (vKey[0] === "d" ? +vKey.slice(1) > +prev.slice(1) : vKey.startsWith("nhub"));
+    lastKey.current = vKey;
+    voice.say(vKey, vText, vWho === "You" ? "visitor" : vWho === "From inside" ? "inside" : "umaid", onward);
+  }, [vKey, vText, vWho]);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 font-sans text-white">
@@ -173,19 +205,23 @@ export default function Overlay() {
       )}
 
       {line && !holding && !panel && !looking && (
-        <div className="fade-in absolute bottom-8 left-1/2 w-[min(760px,94vw)] -translate-x-1/2 rounded-2xl border border-white/10 bg-black/75 p-5 pointer-fine:backdrop-blur-md">
+        <div className="fade-in absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 w-[min(760px,94vw)] -translate-x-1/2 rounded-2xl border border-white/10 bg-black/75 p-4 sm:bottom-8 sm:p-5 pointer-fine:backdrop-blur-md">
           <p className={`mb-1 text-xs font-semibold tracking-widest uppercase ${line.who === "You" ? "text-sky-300" : "text-amber-300"}`}>{line.who}</p>
           <p className="sr-only">{line.text}</p>
-          <p aria-hidden className="min-h-7 text-lg leading-relaxed">
+          <p aria-hidden className="min-h-7 text-base leading-relaxed sm:text-lg">
             {line.text.slice(0, Math.ceil(line.text.length * Math.min(1, Math.max(0, line.shown))))}
           </p>
           {choicesReady && node?.choices && (
-            <div className="mt-4 flex flex-wrap gap-2">
+            // on a phone the answers sit two to a row, so the box doesn't cover half the room
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:flex sm:flex-wrap">
               {node.choices.map((c, i) => (
                 <button
                   key={c.label}
-                  onClick={() => choose(c)}
-                  className={`${pill} fade-in bg-white/10`}
+                  onClick={() => {
+                    navigator.vibrate?.(8); // a tiny tick under the finger (Android)
+                    choose(c);
+                  }}
+                  className="fade-in pointer-events-auto rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-left text-[13px] leading-snug text-white transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white max-sm:last:odd:col-span-2 sm:rounded-full sm:px-4 sm:text-sm"
                   style={{ animationDelay: `${i * 60}ms` }}
                 >
                   {c.label}
@@ -197,10 +233,10 @@ export default function Overlay() {
       )}
 
       {looking && node?.choices && (
-        <div className="fade-in absolute bottom-8 left-1/2 flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-3xl border border-white/15 bg-black/65 py-2 pr-2 pl-5 text-sm pointer-fine:backdrop-blur-md sm:rounded-full">
+        <div className="fade-in absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 flex w-max sm:bottom-8 max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-3xl border border-white/15 bg-black/65 py-2 pr-2 pl-5 text-sm pointer-fine:backdrop-blur-md sm:rounded-full">
           <span>
-            Drag to look around · <span className="sm:hidden">tap</span>
-            <span className="hidden sm:inline">click</span> things to use them
+            Drag to look around · <span className="sm:hidden">pinch to zoom · tap</span>
+            <span className="hidden sm:inline">scroll to zoom · click</span> things to use them
           </span>
           <button onClick={() => choose(node.choices![0])} className={`${pill} shrink-0 bg-white/15 whitespace-nowrap`}>
             Done looking
@@ -209,6 +245,7 @@ export default function Overlay() {
       )}
 
       {ready && !panel && !holding && <Stepper p={p} node={talk?.node ?? null} stops={STOPS} />}
+      {ready && <MusicToast />}
 
       {/* label next to the cursor for whatever it points at */}
       <div ref={tip} className="fixed top-0 left-0 will-change-transform">
@@ -217,7 +254,7 @@ export default function Overlay() {
 
       {holding && <div className="fade-in absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,transparent_28%,rgba(0,0,0,0.55)_100%)]" />}
       {holding && (
-        <div className="fade-in absolute bottom-8 left-1/2 flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-3xl border border-white/15 bg-black/65 py-2 pr-2 pl-5 text-sm pointer-fine:backdrop-blur-md sm:rounded-full">
+        <div className="fade-in absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 flex w-max sm:bottom-8 max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-3xl border border-white/15 bg-black/65 py-2 pr-2 pl-5 text-sm pointer-fine:backdrop-blur-md sm:rounded-full">
           <span>
             Drag to turn it · <span className="sm:hidden">tap anywhere to put it back</span>
             <span className="hidden sm:inline">click anywhere or press Esc to put it back</span>

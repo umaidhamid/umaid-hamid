@@ -32,7 +32,7 @@ type Store = { state: UIState; listeners: Set<() => void> };
 const g = globalThis as { __ui?: Store };
 const DEFAULTS: UIState = {
     sound: false,
-    music: true,
+    music: false, // off until the visitor asks for it (the music notification, or the record player)
     lights: { ceiling: true, lamp: true, pendants: true },
     curtains: true,
     hover: null,

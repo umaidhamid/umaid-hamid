@@ -9,6 +9,7 @@ import { PROFILE } from "@/lib/content";
 import { DIALOGUE, T, live, range, smooth } from "@/lib/story";
 import { NODES, TYPE_SPEED } from "@/lib/talk";
 import { greet, ui } from "@/lib/ui";
+import { voice } from "@/lib/voice";
 import { OfficeChair } from "./Details";
 import { Interactive } from "./Interactive";
 import { roomHidden, warmup } from "./kit";
@@ -231,12 +232,14 @@ export default function Umaid() {
       });
     }
 
-    // face: blinks, talks (mouth moves while his line types out, or when he's clicked), smiles once facing you
+    // face: blinks, talks, smiles once facing you. With the voiceover on, his mouth moves while his voice sounds;
+    // otherwise while his line types out (or when he's clicked)
     const node = talk ? NODES[talk.node] : null;
-    const speaking =
-      DIALOGUE.some((l) => l.who === PROFILE.firstName && p >= l.from && p < l.from + (l.to - l.from) * 0.6) ||
-      (!!say && now - say.at < 2400) ||
-      (!!node && !!talk && now - talk.at < (node.say.length / TYPE_SPEED) * 1000);
+    const speaking = voice.active
+      ? voice.talking
+      : DIALOGUE.some((l) => l.who === PROFILE.firstName && p >= l.from && p < l.from + (l.to - l.from) * 0.6) ||
+        (!!say && now - say.at < 2400) ||
+        (!!node && !!talk && now - talk.at < (node.say.length / TYPE_SPEED) * 1000);
     const jaw = speaking ? 0.1 + 0.3 * Math.abs(Math.sin(t * 11) * Math.sin(t * 3.1 + 1)) : 0;
     const blinkAt = t % 4.3;
     const blink = blinkAt < 0.16 ? Math.sin((blinkAt / 0.16) * Math.PI) : 0;

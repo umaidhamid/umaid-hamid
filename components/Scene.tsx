@@ -1,14 +1,14 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, PerformanceMonitor, Sparkles, useProgress } from "@react-three/drei";
+import { Environment, Sparkles, useProgress } from "@react-three/drei";
 import { Bloom, EffectComposer, FXAA, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { EffectPass, ToneMappingMode, type EffectComposer as Composer } from "postprocessing";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 import * as THREE from "three";
 import { PROJECTS } from "@/lib/content";
 import { ABOUT_Z, CAMERA, T, TALK, bookZ, live, range, smooth, type V3 } from "@/lib/story";
-import { ui, useUI, type Shot } from "@/lib/ui";
+import { ui, type Shot } from "@/lib/ui";
 import Hallway from "./scene/Hallway";
 import { MOBILE, roomHidden, warmup } from "./scene/kit";
 import Room from "./scene/Room";
@@ -31,9 +31,7 @@ export default function Scene() {
       gl={{ powerPreference: "high-performance", antialias: MOBILE }}
       onCreated={({ gl }) => setTier(startTier(gl.getContext()))}
     >
-      {/* only judge the frame rate once loading and shader compiling are over */}
-      <Monitor onDecline={() => setTier((t) => Math.max(0, t - 1))} />
-      <PauseBehindPanels />
+      <FrameDriver steady30={MOBILE && tier === 0} onDecline={() => setTier((t) => Math.max(0, t - 1))} />
       <LoadProgress />
       <ShadowUpdates />
       <Daylight />
@@ -78,27 +76,63 @@ function startTier(ctx: WebGLRenderingContext | WebGL2RenderingContext) {
   return 2;
 }
 
-/**
- * Judges the frame rate once loading and warming up are over, and only ever steps quality down (stepping back
- * up and down again mid-visit was itself a stutter). Its own component, so the scene doesn't re-render then.
- */
-function Monitor({ onDecline }: { onDecline: () => void }) {
-  const ready = useUI((s) => s.ready);
-  const paused = useUI(covered);
-  return ready && !paused ? <PerformanceMonitor onDecline={onDecline} /> : null; // restarts fresh after a pause
-}
-
 /** A diary or a card covers the view (the skills panel doesn't count: it drives the wall TV, which shows). */
 const covered = (s: { panel: string | null }) => !!s.panel && s.panel !== "skills";
 
+/** Until when something on screen is still moving: CameraRig keeps this up to date (glides, drags, zoom). */
+const motion = { until: 0 };
+
 /**
- * While a diary or card is open the 3D scene stops drawing: it's held still behind the panel anyway, and the
- * GPU is left to the panel, so its page turns stay smooth on phones. Drawing picks up again when it closes.
+ * Draws the frames. At the full rate while anything moves (the arrival scrolling, a camera glide, a drag or a
+ * pinch, Umaid gesturing) or the visitor has just touched, clicked or typed; at half rate while everything is
+ * still: it looks the same, and a phone stays cool instead of heating up and slowing itself down. Phones already
+ * at their lowest quality draw a steady 30 a second throughout (smoother than an uneven 40). Nothing at all while
+ * a diary or card covers the view: the GPU is left to the panel, so its page turns stay smooth.
+ * It also judges the frame rate, on back-to-back full-rate frames only and once loading is over, and only ever
+ * steps quality down (stepping back up and down again mid-visit was itself a stutter).
  */
-function PauseBehindPanels() {
+function FrameDriver({ steady30, onDecline }: { steady30: boolean; onDecline: () => void }) {
+  const advance = useThree((s) => s.advance);
   const setFrameloop = useThree((s) => s.setFrameloop);
-  const paused = useUI(covered);
-  useEffect(() => setFrameloop(paused ? "never" : "always"), [paused, setFrameloop]);
+  const decline = useEffectEvent(onDecline);
+  useEffect(() => {
+    setFrameloop("never");
+    let raf = 0;
+    let odd = false;
+    let lastInput = 0;
+    let prev = 0; // when the last full-rate frame was drawn (0: the last one wasn't)
+    let [sum, n] = [0, 0]; // frame times being judged
+    let wait = 0; // no judging before this (settling after loading, and after each step down)
+    const input = () => (lastInput = performance.now());
+    const kinds = ["pointerdown", "pointermove", "wheel", "keydown", "scroll"];
+    kinds.forEach((k) => window.addEventListener(k, input, { passive: true }));
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const s = ui.get();
+      if (covered(s)) return void (prev = 0);
+      if (!s.ready) wait = now + 2500;
+      const busy =
+        !s.ready || now < motion.until || now - lastInput < 2000 || (!!s.act && now - s.act.at < 2800) || Math.abs(live.target - live.current) > 1e-4;
+      const full = busy && !steady30;
+      odd = !odd;
+      if (!full && !odd) return void (prev = 0);
+      advance(now);
+      if (full && prev && now > wait) {
+        [sum, n] = [sum + now - prev, n + 1];
+        if (sum > 2000) {
+          if ((n * 1000) / sum < (MOBILE ? 45 : 50)) [wait] = [now + 3000, decline()];
+          [sum, n] = [0, 0];
+        }
+      }
+      prev = full ? now : 0;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      kinds.forEach((k) => window.removeEventListener(k, input));
+      setFrameloop("always");
+    };
+  }, [advance, setFrameloop, steady30]);
   return null;
 }
 
@@ -257,8 +291,25 @@ const TAN_30 = Math.tan(THREE.MathUtils.degToRad(30));
 const UP = new THREE.Vector3(0, 1, 0);
 const dir = new THREE.Vector3();
 
+// The room reveal (through the doorway, up into the corner, across the room, down to Umaid) is one continuous glide
+// along a smooth curve through its waypoints, at an even pace that eases in and out only at its ends: easing into
+// every waypoint made it stop and start four times.
+const REVEAL = CAMERA.slice(
+  CAMERA.findIndex((k) => k.p > T.doorOpen[1]),
+  CAMERA.findIndex((k) => k.pos === TALK.pos) + 1,
+);
+const revealPos = new THREE.CatmullRomCurve3(REVEAL.map((k) => new THREE.Vector3(...k.pos)), false, "centripetal");
+const revealLook = new THREE.CatmullRomCurve3(REVEAL.map((k) => new THREE.Vector3(...k.look)), false, "centripetal");
+const [R0, R1] = [REVEAL[0].p, REVEAL[REVEAL.length - 1].p];
+
 /** The camera on the arrival path for scroll progress p. */
 function arrival(p: number, outPos: THREE.Vector3, outLook: THREE.Vector3) {
+  if (p > R0 && p < R1) {
+    const t = revealPos.getUtoTmapping(smooth(range(p, R0, R1)), 0); // even pace by distance travelled (0: no fixed distance)
+    revealPos.getPoint(t, outPos);
+    revealLook.getPoint(t, outLook);
+    return;
+  }
   let i = 0;
   while (i < CAMERA.length - 2 && p > CAMERA[i + 1].p) i++;
   const a = CAMERA[i];
@@ -272,27 +323,58 @@ function arrival(p: number, outPos: THREE.Vector3, outLook: THREE.Vector3) {
   }
 }
 
+const zoomRange = (z: number) => THREE.MathUtils.clamp(z, 0.4, 1.35); // field of view × this: 0.4 = 2.5× closer
+const looking = () => !!ui.get().talk && ui.get().shot === "look";
+
 function CameraRig() {
   const gl = useThree((s) => s.gl);
   const events = useThree((s) => s.events);
   const frame = useRef(0);
   const inside = useRef(true); // pointer over the 3D view (not over the nav, a diary, a card…)
-  // click-and-drag to look around (eases back afterwards, unless in "look around" mode)
+  // drag (mouse or finger) to look around: eases back afterwards, unless in "look around" mode
   const drag = useRef({ yaw: 0, pitch: 0, from: null as null | { x: number; y: number } });
+  // zoom: two fingers pinching, a trackpad pinch (ctrl+wheel), or the wheel in "look around"
+  const zoom = useRef({ now: 1, target: 1, pinch: 0, base: 1 });
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
   // smooth moves between camera spots: start pose, start time, and what we're moving toward
   const move = useRef({ key: "", start: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), base: new THREE.Vector3(), baseLook: new THREE.Vector3() });
 
   useEffect(() => {
     const d = drag.current;
-    const onDown = (e: PointerEvent) => void (!ui.get().inspect && (d.from = { x: e.clientX, y: e.clientY }));
+    const z = zoom.current;
+    const pts = fingers.current;
+    const spread = () => {
+      const [a, b] = [...pts.values()];
+      return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+    };
+    const onDown = (e: PointerEvent) => {
+      if (ui.get().inspect) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) [d.from, z.pinch, z.base] = [null, spread(), z.target]; // two fingers zoom instead of turning
+      else if (pts.size === 1) d.from = { x: e.clientX, y: e.clientY };
+    };
     const onMove = (e: PointerEvent) => {
+      const pt = pts.get(e.pointerId);
+      if (pt) [pt.x, pt.y] = [e.clientX, e.clientY];
+      if (pts.size >= 2 && z.pinch) return void (z.target = zoomRange(z.base * (z.pinch / spread())));
       if (!d.from || ui.get().inspect) return;
       const turn = ui.get().shot === "look" ? Math.PI : 1.4; // in "look around" you can turn all the way round
-      d.yaw = THREE.MathUtils.clamp(d.yaw + (e.clientX - d.from.x) * 0.004, -turn, turn);
-      d.pitch = THREE.MathUtils.clamp(d.pitch + (e.clientY - d.from.y) * 0.003, -0.6, 0.6);
+      const k = z.now; // zoomed in, a drag turns the view less, so it stays easy to aim
+      d.yaw = THREE.MathUtils.clamp(d.yaw + (e.clientX - d.from.x) * 0.004 * k, -turn, turn);
+      d.pitch = THREE.MathUtils.clamp(d.pitch + (e.clientY - d.from.y) * 0.003 * k, -0.6, 0.6);
       d.from = { x: e.clientX, y: e.clientY };
     };
-    const onUp = () => void (d.from = null);
+    const onUp = (e: PointerEvent) => {
+      pts.delete(e.pointerId);
+      if (pts.size < 2) z.pinch = 0;
+      const rest = [...pts.values()][0];
+      d.from = rest ? { ...rest } : null; // one finger still down: carry on looking with it
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !looking()) return; // otherwise the wheel scrolls the story
+      e.preventDefault(); // (ctrl+wheel would zoom the whole page)
+      z.target = zoomRange(z.target * Math.exp(e.deltaY * 0.0015));
+    };
     // leaving the 3D view (e.g. onto a diary) clears any hover label
     const onLeave = () => {
       inside.current = false;
@@ -303,6 +385,7 @@ function CameraRig() {
     gl.domElement.addEventListener("pointerleave", onLeave);
     gl.domElement.addEventListener("pointerenter", onEnter);
     gl.domElement.addEventListener("pointerdown", onDown);
+    gl.domElement.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
@@ -310,13 +393,14 @@ function CameraRig() {
       gl.domElement.removeEventListener("pointerleave", onLeave);
       gl.domElement.removeEventListener("pointerenter", onEnter);
       gl.domElement.removeEventListener("pointerdown", onDown);
+      gl.domElement.removeEventListener("wheel", onWheel);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
   }, [gl]);
 
-  useFrame(({ camera, size }, dt) => {
+  useFrame(({ camera, size, gl: renderer }, dt) => {
     const { talk, shot, shotAt } = ui.get();
     const m = move.current;
     const now = performance.now();
@@ -331,13 +415,14 @@ function CameraRig() {
       tLook.set(...SHOTS[shot].look);
     }
 
-    // a new destination: glide from wherever the camera is now
+    // a new destination: glide from wherever the camera is now (and leave any zoom behind, except into "look around")
     const key = talk ? `${shot}:${shotAt}` : "arrival";
     if (key !== m.key) {
       if (!m.key) {
         m.base.copy(tPos); // first frame: no glide
         m.baseLook.copy(tLook);
       }
+      if (shot !== "look") zoom.current.target = 1;
       m.key = key;
       m.start = now;
       m.pos.copy(m.base);
@@ -362,9 +447,18 @@ function CameraRig() {
     camera.rotateX(d.pitch + live.py * 0.035);
     // the camera moves without the pointer moving: re-check what's under the cursor now and then
     if (!MOBILE && inside.current && ++frame.current % 4 === 0) events.update?.(); // touch screens have no hover
-    // keep at least ~60° of width on tall phone screens
+    // in the room every touch is for the room (look, pinch, tap); during the arrival a swipe scrolls the story on
+    const touch = talk ? "none" : "pan-y";
+    if (renderer.domElement.style.touchAction !== touch) renderer.domElement.style.touchAction = touch;
+    // keep at least ~60° of width on tall phone screens; then the zoom
     const cam = camera as THREE.PerspectiveCamera;
-    const fov = THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan(TAN_30 / (size.width / size.height))), 55, 85);
+    const z = zoom.current;
+    z.now = THREE.MathUtils.damp(z.now, z.target, 10, dt);
+    const wide = THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan(TAN_30 / (size.width / size.height))), 55, 85);
+    const fov = THREE.MathUtils.clamp(wide * z.now, 18, 100);
+    // still on the move (gliding, dragged, pinched, zooming, easing back from a drag): frames at the full rate
+    if (now < m.start + MOVE_MS || d.from || z.pinch || Math.abs(z.now - z.target) > 0.002 || (shot !== "look" && Math.abs(d.yaw) + Math.abs(d.pitch) > 0.002))
+      motion.until = now + 120;
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov = fov;
       cam.updateProjectionMatrix();
