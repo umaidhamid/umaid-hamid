@@ -31,10 +31,12 @@ export default function Experience() {
     live.current = live.target;
 
     // One loop eases progress toward the scroll position; the scene, overlay and sound all read it.
+    // Touch scrolling already glides on its own, so it gets less easing on top (more felt as lag than as smoothness).
+    const rate = window.matchMedia("(pointer: coarse)").matches ? 10 : 6;
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      const k = 1 - Math.exp(-((now - last) / 1000) * 6);
+      const k = 1 - Math.exp(-((now - last) / 1000) * rate);
       last = now;
       live.current += (live.target - live.current) * k;
       live.px += (live.mx - live.px) * k;
@@ -61,7 +63,9 @@ export default function Experience() {
 
   return (
     <main style={{ height: `${SCROLL_SCREENS * 100}vh` }}>
-      <div className="fixed inset-0">
+      {/* 100vh, the tallest the screen gets: on phones the 3D view reaches behind the browser's bars (no dark band
+          under them), and the canvas isn't resized and re-allocated each time they slide in or out while scrolling */}
+      <div className="fixed inset-x-0 top-0 h-screen">
         <Scene />
         <div className="screen-vignette" aria-hidden />
       </div>

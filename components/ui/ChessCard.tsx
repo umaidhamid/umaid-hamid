@@ -71,7 +71,7 @@ export default function ChessCard({ onClose }: { onClose: () => void }) {
   const rapid = live?.modes[0].stat?.record;
   return (
     <div className="pointer-events-auto fixed inset-0 z-20 flex items-end justify-center p-4 sm:items-center sm:justify-end sm:pr-[6vw]" role="dialog" aria-modal="true" aria-label="Play chess with Umaid">
-      <div className="fade-in w-full max-w-md overflow-hidden rounded-3xl border border-white/15 bg-[#121317]/90 text-white shadow-2xl backdrop-blur-xl">
+      <div className="fade-in w-full max-w-md overflow-hidden rounded-3xl border border-white/15 bg-[#121317]/90 text-white shadow-2xl pointer-fine:backdrop-blur-xl">
         <div className="chess-board-strip h-3" aria-hidden />
         <div className="p-7">
           <p className="text-xs font-semibold tracking-[0.3em] text-amber-300/90 uppercase">Let&apos;s play</p>

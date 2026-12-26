@@ -7,7 +7,7 @@
 }
 
 body {
-  background: #07080c;
+  background: #0b0a09;
   color: #ededed;
 }
 
@@ -160,61 +160,68 @@ html:has(.loading-screen) {
   text-align: center;
 }
 
-/* a turning page: front = the page being turned, back = the page behind it */
-.book-leaf {
+/* a page turning (Book.tsx): folded over from a corner, drawn with transforms alone */
+.book,
+.book-page-inner {
+  touch-action: pan-y; /* sideways swipes turn pages; up and down still scrolls a long page */
+}
+.book {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.book-settled .book-spread,
+.book-narrow .book-spread {
+  transform-style: flat; /* the cover has swung open (or there is none): plain 2D from here on */
+}
+.book-turn {
   position: absolute;
   top: 0;
-  bottom: 0;
   left: 50%;
   z-index: 5;
   width: 50%;
-  transform-origin: left center;
-  transform-style: preserve-3d;
-}
-.book-narrow .book-leaf {
-  left: 0;
-  width: 100%;
-}
-.book-leaf-face {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-}
-.book-leaf-face > .book-paper {
-  left: 0;
-  width: 100%;
-}
-.book-leaf-face::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.22), transparent 35%);
-  content: "";
+  height: 100%;
   pointer-events: none;
 }
-.book-leaf-back {
-  transform: rotateY(180deg);
+.book-narrow .book-turn {
+  left: 0;
+  width: 100%;
+  overflow: hidden; /* one page at a time: a page turned over goes off past the left edge */
 }
-.book-leaf-next {
-  animation: book-flip-next 0.75s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+.book-turn-under {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  overflow: hidden;
 }
-.book-leaf-prev {
-  animation: book-flip-prev 0.75s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+.book-turn-clip,
+.book-turn-page,
+.book-turn-shade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
 }
-@keyframes book-flip-next {
-  from {
-    transform: rotateY(0);
-  }
-  to {
-    transform: rotateY(-180deg);
-  }
+.book-turn-clip,
+.book-turn-flap {
+  overflow: hidden;
 }
-@keyframes book-flip-prev {
-  from {
-    transform: rotateY(-180deg);
-  }
-  to {
-    transform: rotateY(0);
-  }
+.book-turn-page > .book-paper {
+  left: 0;
+  width: 100%;
+}
+.book-turn-back {
+  background-color: #efe6d3; /* the back of a page: a touch darker than its front */
+}
+.book-turn-shade {
+  height: 100px; /* BAND in Book.tsx */
+  pointer-events: none;
+}
+.book-turn-shade-under {
+  background: linear-gradient(rgba(45, 28, 12, 0.45), rgba(45, 28, 12, 0.14) 40%, rgba(45, 28, 12, 0));
+}
+.book-turn-shade-flap {
+  background: linear-gradient(rgba(70, 45, 20, 0.3), rgba(255, 250, 240, 0.35) 8%, rgba(255, 250, 240, 0) 40%, rgba(70, 45, 20, 0.12));
 }
 
 /* the front cover swings open, then gets out of the way */
@@ -416,9 +423,7 @@ html:has(.loading-screen) {
 @media (prefers-reduced-motion: reduce) {
   .fade-in,
   .loading-glow,
-  .animate-bounce,
-  .book-leaf-next,
-  .book-leaf-prev {
+  .animate-bounce {
     animation: none;
   }
   .book,

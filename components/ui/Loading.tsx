@@ -26,7 +26,8 @@ export default function Loading() {
       aria-live="polite"
       aria-busy={!ready}
       // it keeps catching taps while it fades out too, so a tap meant for the loading screen can't land on the room
-      className={`loading-screen fixed inset-0 z-50 grid place-items-center bg-[#0b0a09] transition-opacity duration-1000 ${ready ? "opacity-0" : "opacity-100"}`}
+      // as tall as the 3D view behind it (100vh), so it covers the part under a phone browser's bars too
+      className={`loading-screen fixed inset-x-0 top-0 z-50 grid h-screen place-items-center bg-[#0b0a09] transition-opacity duration-1000 ${ready ? "opacity-0" : "opacity-100"}`}
     >
       <div className="loading-glow pointer-events-none absolute inset-0" />
       <div className="relative text-center">

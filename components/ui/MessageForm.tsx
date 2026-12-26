@@ -27,7 +27,7 @@ export default function MessageForm({ onBack, onDone }: { onBack: () => void; on
     }
   };
 
-  const panel = "fade-in w-[min(28rem,92vw)] rounded-3xl border border-white/15 bg-[#121317]/90 p-7 text-white shadow-2xl backdrop-blur-xl";
+  const panel = "fade-in w-[min(28rem,92vw)] rounded-3xl border border-white/15 bg-[#121317]/90 p-7 text-white shadow-2xl pointer-fine:backdrop-blur-xl";
   if (state.status === "sent")
     return (
       <div className={panel} role="status">

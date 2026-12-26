@@ -10,8 +10,8 @@ import { ui } from "@/lib/ui";
 
 // Photo-scanned CC0 textures and models from Poly Haven (some via the Mint library), saved in /public.
 
-/** Realistic material maps for a Poly Haven texture, tiled `repeat` times across the surface. */
-export function usePBR(id: string, rx = 1, ry = 1) {
+/** Realistic material maps for a Poly Haven texture, tiled `repeat` times across the surface (turned by `turn` radians). */
+export function usePBR(id: string, rx = 1, ry = 1, turn = 0) {
   // a stable request: with a fresh object every render, drei hands back a fresh result, the clones below are
   // remade and every textured surface silently re-uploads its textures (that was the stall when the door opened)
   const urls = useMemo(() => ({ map: `/textures/${id}/diff.webp`, normalMap: `/textures/${id}/nor.webp`, roughnessMap: `/textures/${id}/rough.webp` }), [id]);
@@ -21,13 +21,14 @@ export function usePBR(id: string, rx = 1, ry = 1) {
       const c = t.clone();
       c.wrapS = c.wrapT = THREE.RepeatWrapping;
       c.repeat.set(rx, ry);
+      c.rotation = turn;
       c.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       c.anisotropy = 8;
       c.needsUpdate = true;
       return c;
     };
     return { map: tiled(maps.map, true), normalMap: tiled(maps.normalMap, false), roughnessMap: tiled(maps.roughnessMap, false) };
-  }, [maps, rx, ry]);
+  }, [maps, rx, ry, turn]);
 }
 
 export const MODELS = {

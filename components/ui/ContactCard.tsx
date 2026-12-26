@@ -42,7 +42,7 @@ export default function ContactCard({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-20 grid place-items-center bg-black/35 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label="Contact card">
+    <div className="pointer-events-auto fixed inset-0 z-20 grid place-items-center bg-black/40 p-4 pointer-fine:backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label="Contact card">
       {writing ? (
         <MessageForm onBack={() => setWriting(false)} onDone={onClose} />
       ) : (
@@ -77,13 +77,13 @@ export default function ContactCard({ onClose }: { onClose: () => void }) {
               href={href(k, v)}
               target={k === "email" || k === "phone" ? undefined : "_blank"}
               rel="noreferrer"
-              className="rounded-full border border-white/20 bg-black/50 px-4 py-2 text-sm text-white backdrop-blur-md hover:bg-white/20"
+              className="rounded-full border border-white/20 bg-black/50 px-4 py-2 text-sm text-white pointer-fine:backdrop-blur-md hover:bg-white/20"
             >
               {LABELS[k] ?? k} {k === "email" || k === "phone" ? "" : "↗"}
             </a>
           ))}
           {PROFILE.links.email && (
-            <button onClick={copyEmail} className="rounded-full border border-white/20 bg-black/50 px-4 py-2 text-sm text-white backdrop-blur-md hover:bg-white/20">
+            <button onClick={copyEmail} className="rounded-full border border-white/20 bg-black/50 px-4 py-2 text-sm text-white pointer-fine:backdrop-blur-md hover:bg-white/20">
               {copied ? "Copied ✓" : "Copy email"}
             </button>
           )}

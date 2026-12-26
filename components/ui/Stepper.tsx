@@ -76,7 +76,7 @@ export default function Stepper({ p, node, stops }: { p: number; node: string | 
       data-stepper
       role="group"
       aria-label="Move through the visit"
-      className="pointer-events-auto absolute top-[34%] left-3 flex -translate-y-1/2 flex-col gap-1 rounded-full border border-white/15 bg-black/45 p-1 backdrop-blur-md sm:hidden"
+      className="pointer-events-auto absolute top-[34%] left-3 flex -translate-y-1/2 flex-col gap-1 rounded-full border border-white/15 bg-black/55 p-1 sm:hidden"
     >
       <button className={btn} onClick={() => step(-1, node, stops)} disabled={!node && p < EPS} aria-label="Back">
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

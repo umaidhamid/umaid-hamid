@@ -10,13 +10,13 @@ An interactive portfolio you walk into. Knock on the door, step into a beach-sid
 
 - **Arrival:** scrolling walks you to the door. You knock three times and hear "Come in!". The camera sweeps the room, then Umaid turns his chair to greet you. *Skip intro* jumps straight to him.
 - **Conversation:** Umaid speaks and you pick an answer. Each choice moves the camera, makes him gesture and can open a panel. Closing the panel brings the talk back to him.
-- **Diaries:** *About me* tells his story year by year. *Projects* gives each project a spread with a screenshot, features, tech and a link. Both open as books with turning pages.
+- **Diaries:** *About me* tells his story year by year. *Projects* gives each project a spread with a screenshot, features, tech and a link. Both open as books whose pages fold over like paper: drag a corner (it lifts as the mouse nears it), swipe on a phone, tap near the edge, or use the arrow keys.
 - **Skills:** a wall TV and an on-screen panel that stay in sync.
 - **Contact:** a business card that flips over, and a *Write to me* form that emails Umaid.
 - **Chess:** live ratings from Chess.com and a one-click challenge.
 - **Look around:** drag to look. The light switches, curtains, record player, fireplace, doorbell and ukulele all work, and some objects can be picked up.
 - **Sound:** made in code with the Web Audio API: knocks, footsteps, waves, the fire and music. It's off until the visitor turns it on.
-- **Phones:** back and forward buttons on the left step through the story, and the diaries show one page at a time.
+- **Phones:** back and forward buttons on the left step through the story, and the diaries show one page at a time, turned with a swipe.
 
 ## Getting started
 
@@ -104,7 +104,11 @@ avatar/model.glb          the original avatar export; the site loads its compres
   - Shaders and textures are warmed up behind the loading screen.
   - Shadows only update while something moves.
   - Integrated laptop GPUs start at a lower resolution, and quality drops further if the frame rate does.
-  - Phones and tablets get their own lighter path: no effects pass, the GPU's own antialiasing, a CSS vignette, lighter shadows and a 360p beach video. That lets them render sharper than before.
+  - Phones and tablets get their own lighter path: no effects pass, the GPU's own antialiasing, a CSS vignette, lighter shadows and a 360p beach video. Flagship phone GPUs start at 1.25× resolution, others at 1×.
+  - The canvas is 100vh tall, so on phones it reaches behind the browser's bars and isn't resized each time they slide in or out while scrolling.
+  - While a diary or card is open, the 3D scene stops drawing (the skills panel keeps it running for the wall TV).
+  - Frosted glass (backdrop blur) is used only with a mouse: on phones, blurring the moving 3D view every frame costs too much.
+  - A diary page turn changes nothing but CSS transforms frame to frame, so no page is re-rendered or repainted while it turns.
 - **Loading:** nothing can move until the room is ready. Scrolling is locked from the first paint, taps are blocked until the loading screen has faded, and every visit starts at the door.
 - **The contact form** (`app/api/contact/route.ts`) is protected in layers:
   - It only accepts posts from the site's own pages.

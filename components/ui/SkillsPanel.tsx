@@ -25,7 +25,7 @@ export default function SkillsPanel({ onClose }: { onClose: () => void }) {
   const group = SKILL_GROUPS[tab];
   return (
     <div className="pointer-events-auto fixed inset-0 z-20 flex items-end justify-center p-4 sm:items-center sm:justify-end sm:pr-[6vw]" role="dialog" aria-modal="true" aria-label="Skills">
-      <div className="fade-in w-full max-w-md rounded-3xl border border-white/15 bg-[#121317]/85 p-7 text-white shadow-2xl backdrop-blur-xl">
+      <div className="fade-in w-full max-w-md rounded-3xl border border-white/15 bg-[#121317]/90 p-7 text-white shadow-2xl pointer-fine:backdrop-blur-xl">
         <p className="text-xs font-semibold tracking-[0.3em] text-amber-300/90 uppercase">What I work with</p>
         <h2 className="mt-1 text-3xl font-semibold">Skills</h2>
         <p className="mt-1 text-sm text-white/55">

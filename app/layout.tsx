@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Caveat, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -22,6 +22,9 @@ export const metadata: Metadata = {
   title: "Umaid Hamid | Developer",
   description: "Knock on Umaid's door and take a tour of his room, projects and skills.",
 };
+
+// phone browsers tint their bars to match the loading screen
+export const viewport: Viewport = { themeColor: "#0b0a09" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

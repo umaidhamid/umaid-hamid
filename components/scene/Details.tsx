@@ -15,18 +15,18 @@ type GroupProps = ThreeElements["group"];
 const ALUMINIUM = { color: "#b8bcc4", metalness: 1, roughness: 0.35 } as const;
 
 /** Deterministic random numbers, so procedural details look the same on every visit. */
-function seeded(seed: number) {
+export function seeded(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-function canvas(w: number, h: number) {
+export function canvas(w: number, h: number) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
   return [c, c.getContext("2d")!] as const;
 }
 
-function texture(c: HTMLCanvasElement, color = true) {
+export function texture(c: HTMLCanvasElement, color = true) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.anisotropy = 8;
@@ -239,7 +239,9 @@ function fluteMaps() {
 
 /** Fluted (vertically slatted) walnut panel, flutes ~4 cm wide. Lies in its XY plane, facing +z. */
 export function Fluted({ width, height, ...props }: { width: number; height: number } & GroupProps) {
-  const walnut = usePBR("black_walnut_veneer_01", width / 1.2, height / 2);
+  // the veneer turned so its grain runs up the flutes, as on a real panel (across them it broke up their highlights);
+  // turned, the repeats apply along the texture's own axes: along the grain, then across
+  const walnut = usePBR("black_walnut_veneer_01", height / 2, width / 1.2, Math.PI / 2);
   const maps = useMemo(() => {
     const m = fluteMaps();
     for (const t of [m.normal, m.ao]) {
@@ -252,14 +254,8 @@ export function Fluted({ width, height, ...props }: { width: number; height: num
     <group {...props}>
       <mesh receiveShadow>
         <planeGeometry args={[width, height]} />
-        <meshStandardMaterial
-          map={walnut.map}
-          roughnessMap={walnut.roughnessMap}
-          color={WALNUT}
-          normalMap={maps.normal}
-          normalScale={new THREE.Vector2(1.2, 1.2)}
-          aoMap={maps.ao}
-        />
+        {/* an even satin sheen (oiled walnut): the veneer's glossy flecks broke each flute's highlight into glints */}
+        <meshStandardMaterial map={walnut.map} color={WALNUT} roughness={0.58} normalMap={maps.normal} normalScale={new THREE.Vector2(1.05, 1.05)} aoMap={maps.ao} />
       </mesh>
     </group>
   );

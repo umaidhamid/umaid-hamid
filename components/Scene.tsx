@@ -3,7 +3,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, PerformanceMonitor, Sparkles, useProgress } from "@react-three/drei";
 import { Bloom, EffectComposer, FXAA, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
-import { ToneMappingMode } from "postprocessing";
+import { EffectPass, ToneMappingMode, type EffectComposer as Composer } from "postprocessing";
 import { Suspense, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { PROJECTS } from "@/lib/content";
@@ -29,10 +29,11 @@ export default function Scene() {
       camera={{ fov: 55, near: 0.1, far: 600, position: CAMERA[0].pos }}
       dpr={MOBILE ? [0.85, 1, 1.25][tier] : tier === 2 ? [1, 1.5] : tier === 1 ? 1 : 0.75}
       gl={{ powerPreference: "high-performance", antialias: MOBILE }}
-      onCreated={({ gl }) => !MOBILE && setTier(startTier(gl.getContext()))}
+      onCreated={({ gl }) => setTier(startTier(gl.getContext()))}
     >
       {/* only judge the frame rate once loading and shader compiling are over */}
       <Monitor onDecline={() => setTier((t) => Math.max(0, t - 1))} />
+      <PauseBehindPanels />
       <LoadProgress />
       <ShadowUpdates />
       <Daylight />
@@ -49,8 +50,9 @@ export default function Scene() {
       </Suspense>
       <CameraRig />
       {/* film look: contact shadows in corners and between objects, glow on lights, soft vignette (not on phones, see above) */}
+      {!MOBILE && <DitherOutput />}
       {!MOBILE && (
-        <EffectComposer multisampling={0}>
+        <EffectComposer ref={(c) => void (pipeline.composer = c)} multisampling={0}>
           {tier === 2 ? <N8AO halfRes aoRadius={0.45} distanceFalloff={0.8} intensity={1.8} quality="performance" /> : <></>}
           <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.2} intensity={0.55} />
           <Vignette offset={0.25} darkness={0.5} />
@@ -63,12 +65,14 @@ export default function Scene() {
 }
 
 /**
- * Where quality starts on computers: integrated laptop graphics begin a step or two lower, so the
- * frame-rate monitor doesn't have to step down (and stutter) right as the visit begins. (Phones have their own path.)
+ * Where quality starts: integrated laptop graphics begin a step or two lower, so the frame-rate monitor doesn't
+ * have to step down (and stutter) right as the visit begins. Phones (their own path, see above) start sharpest
+ * only on flagship graphics chips, and one step lower (plain screen resolution) on everything else.
  */
 function startTier(ctx: WebGLRenderingContext | WebGL2RenderingContext) {
   const info = ctx.getExtension("WEBGL_debug_renderer_info");
   const gpu = String(info ? ctx.getParameter(info.UNMASKED_RENDERER_WEBGL) : ctx.getParameter(ctx.RENDERER)).toLowerCase();
+  if (MOBILE) return /apple gpu|adreno \(tm\) [7-9]\d\d|xclipse|immortalis/.test(gpu) ? 2 : 1;
   if (/mali|adreno|powervr|apple gpu|swiftshader|llvmpipe/.test(gpu)) return 0;
   if (/intel|uhd|iris|hd graphics|radeon\(tm\) graphics|vega \d graphics/.test(gpu)) return 0; // laptop graphics: smooth first
   return 2;
@@ -80,7 +84,34 @@ function startTier(ctx: WebGLRenderingContext | WebGL2RenderingContext) {
  */
 function Monitor({ onDecline }: { onDecline: () => void }) {
   const ready = useUI((s) => s.ready);
-  return ready ? <PerformanceMonitor onDecline={onDecline} /> : null;
+  const paused = useUI(covered);
+  return ready && !paused ? <PerformanceMonitor onDecline={onDecline} /> : null; // restarts fresh after a pause
+}
+
+/** A diary or a card covers the view (the skills panel doesn't count: it drives the wall TV, which shows). */
+const covered = (s: { panel: string | null }) => !!s.panel && s.panel !== "skills";
+
+/**
+ * While a diary or card is open the 3D scene stops drawing: it's held still behind the panel anyway, and the
+ * GPU is left to the panel, so its page turns stay smooth on phones. Drawing picks up again when it closes.
+ */
+function PauseBehindPanels() {
+  const setFrameloop = useThree((s) => s.setFrameloop);
+  const paused = useUI(covered);
+  useEffect(() => setFrameloop(paused ? "never" : "always"), [paused, setFrameloop]);
+  return null;
+}
+
+/**
+ * The effects pipeline writes its final picture dithered: on 8-bit screens, light falling off across a plain wall
+ * or ceiling otherwise shows as rings. (The passes are made inside EffectComposer, so it's switched on as they appear.)
+ */
+const pipeline: { composer: Composer | null } = { composer: null };
+function DitherOutput() {
+  useFrame(() => {
+    for (const pass of pipeline.composer?.passes ?? []) if (pass instanceof EffectPass && !pass.dithering) pass.dithering = true;
+  });
+  return null;
 }
 
 /** Download progress (models, textures, the HDRI) for the loading screen. */
@@ -119,8 +150,11 @@ function Warmup() {
     scene.traverse((o) => {
       const m = (o as THREE.Mesh).material;
       if (!m) return;
-      for (const mat of Array.isArray(m) ? m : [m])
+      for (const mat of Array.isArray(m) ? m : [m]) {
+        // phones draw straight to the 8-bit screen: dither, so soft light falloff doesn't band (compiled just below)
+        if (MOBILE && !mat.dithering) [mat.dithering, mat.needsUpdate] = [true, true];
         for (const v of Object.values(mat)) if (v instanceof THREE.Texture && !(v instanceof THREE.VideoTexture)) gl.initTexture(v);
+      }
     });
     const frames = (n: number) => new Promise<void>((resolve) => {
       const step = () => (--n <= 0 ? resolve() : requestAnimationFrame(step));

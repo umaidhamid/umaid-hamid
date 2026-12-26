@@ -12,8 +12,10 @@ import ContactCard from "./ui/ContactCard";
 import SkillsPanel from "./ui/SkillsPanel";
 import Stepper from "./ui/Stepper";
 
+// Frosted glass only with a mouse: on phones, re-blurring the moving 3D view behind every pill each frame costs
+// more than it's worth there, so they get slightly darker glass instead.
 const pill =
-  "pointer-events-auto rounded-full border border-white/15 bg-black/45 px-4 py-2 text-sm text-white backdrop-blur-md transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white";
+  "pointer-events-auto rounded-full border border-white/15 bg-black/55 px-4 py-2 text-sm text-white pointer-fine:backdrop-blur-md transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white";
 
 const NAV = [
   { label: "About", go: "about" },
@@ -153,7 +155,7 @@ export default function Overlay() {
       )}
 
       {talk ? (
-        <nav className="pointer-events-auto absolute top-5 left-1/2 hidden -translate-x-1/2 gap-1 rounded-full border border-white/15 bg-black/45 p-1 text-sm backdrop-blur-md sm:flex">
+        <nav className="pointer-events-auto absolute top-5 left-1/2 hidden -translate-x-1/2 gap-1 rounded-full border border-white/15 bg-black/55 p-1 text-sm pointer-fine:backdrop-blur-md sm:flex">
           {NAV.map((n) => (
             <button
               key={n.go}
@@ -171,7 +173,7 @@ export default function Overlay() {
       )}
 
       {line && !holding && !panel && !looking && (
-        <div className="fade-in absolute bottom-8 left-1/2 w-[min(760px,94vw)] -translate-x-1/2 rounded-2xl border border-white/10 bg-black/70 p-5 backdrop-blur-md">
+        <div className="fade-in absolute bottom-8 left-1/2 w-[min(760px,94vw)] -translate-x-1/2 rounded-2xl border border-white/10 bg-black/75 p-5 pointer-fine:backdrop-blur-md">
           <p className={`mb-1 text-xs font-semibold tracking-widest uppercase ${line.who === "You" ? "text-sky-300" : "text-amber-300"}`}>{line.who}</p>
           <p className="sr-only">{line.text}</p>
           <p aria-hidden className="min-h-7 text-lg leading-relaxed">
@@ -195,7 +197,7 @@ export default function Overlay() {
       )}
 
       {looking && node?.choices && (
-        <div className="fade-in absolute bottom-8 left-1/2 flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-3xl border border-white/15 bg-black/60 py-2 pr-2 pl-5 text-sm backdrop-blur-md sm:rounded-full">
+        <div className="fade-in absolute bottom-8 left-1/2 flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-3xl border border-white/15 bg-black/65 py-2 pr-2 pl-5 text-sm pointer-fine:backdrop-blur-md sm:rounded-full">
           <span>
             Drag to look around · <span className="sm:hidden">tap</span>
             <span className="hidden sm:inline">click</span> things to use them
@@ -215,7 +217,7 @@ export default function Overlay() {
 
       {holding && <div className="fade-in absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,transparent_28%,rgba(0,0,0,0.55)_100%)]" />}
       {holding && (
-        <div className="fade-in absolute bottom-8 left-1/2 flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-3xl border border-white/15 bg-black/60 py-2 pr-2 pl-5 text-sm backdrop-blur-md sm:rounded-full">
+        <div className="fade-in absolute bottom-8 left-1/2 flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-3xl border border-white/15 bg-black/65 py-2 pr-2 pl-5 text-sm pointer-fine:backdrop-blur-md sm:rounded-full">
           <span>
             Drag to turn it · <span className="sm:hidden">tap anywhere to put it back</span>
             <span className="hidden sm:inline">click anywhere or press Esc to put it back</span>
