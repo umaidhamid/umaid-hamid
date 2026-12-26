@@ -12,6 +12,7 @@ export type UIState = {
   music: boolean; // the record player is playing
   lights: { ceiling: boolean; lamp: boolean; pendants: boolean }; // the three wall switches
   curtains: boolean; // sheer curtains drawn open
+  door: "open" | "shut" | "locked"; // the front door, once the visitor is inside (during the arrival the scroll opens it)
   hover: string | null; // label of the thing under the cursor
   inspect: string | null; // id of the object held up close
   talk: { node: string; at: number } | null; // where the conversation is (null during the arrival)
@@ -35,6 +36,7 @@ const DEFAULTS: UIState = {
     music: false, // off until the visitor asks for it (the music notification, or the record player)
     lights: { ceiling: true, lamp: true, pendants: true },
     curtains: true,
+    door: "open",
     hover: null,
     inspect: null,
     talk: null,

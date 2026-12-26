@@ -64,6 +64,67 @@ class Sound {
     this.burst(6000, 0.7, 0.3, 0.03, "highpass", 0.05);
   }
 
+  /** Curtains gliding along their track: a long, soft swish of fabric that swells and settles. */
+  curtain() {
+    if (!this.ready()) return;
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = 0.7;
+    f.frequency.setValueAtTime(1300, t);
+    f.frequency.linearRampToValueAtTime(2500, t + 1.2);
+    f.frequency.linearRampToValueAtTime(1500, t + 2.5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.045, t + 0.6);
+    g.gain.setValueAtTime(0.045, t + 1.6);
+    g.gain.linearRampToValueAtTime(0, t + 2.6);
+    src.connect(f).connect(g);
+    g.connect(this.dry);
+    g.connect(this.wet);
+    src.start(t);
+    src.stop(t + 2.7);
+  }
+
+  /** A knock on the door (clicking it from the hallway). */
+  tap() {
+    if (this.ready()) this.knock();
+  }
+
+  /** The door swinging open: the latch, then the air moving. */
+  doorOpen() {
+    if (this.ready()) this.door();
+  }
+
+  /** The door coming to: a soft woody thud and the latch catching. */
+  doorShut() {
+    if (!this.ready()) return;
+    this.thump(95, 55, 0.22, 0.32);
+    this.burst(900, 1.2, 0.12, 0.09);
+    this.burst(3200, 6, 0.03, 0.12, "bandpass", 0.035);
+  }
+
+  /** The smart lock: a short motor whirr, the bolt going home, and a beep (falling to lock, rising to unlock). */
+  lock(on: boolean) {
+    if (!this.ready()) return;
+    this.burst(650, 3, 0.26, 0.05);
+    this.thump(300, 120, 0.06, 0.12, 0.25);
+    this.burst(2400, 5, 0.04, 0.09, "bandpass", 0.25);
+    const [a, b] = on ? [1318.5, 987.8] : [987.8, 1318.5];
+    this.tone(a, 0.36, 0.09, 0.06);
+    this.tone(b, 0.47, 0.12, 0.06);
+  }
+
+  /** Trying a locked door: the handle rattles in the frame. */
+  rattle() {
+    if (!this.ready()) return;
+    for (const d of [0, 0.09, 0.2]) this.burst(1900, 3, 0.05, 0.09, "bandpass", d);
+  }
+
   pick() {
     if (!this.ready()) return;
     this.burst(1800, 1, 0.08, 0.08);
@@ -311,6 +372,22 @@ class Sound {
     g.connect(this.wet);
     o.start(t);
     o.stop(t + dur + 0.05);
+  }
+
+  /** A short sine beep. */
+  private tone(freq: number, delay: number, dur: number, gain: number) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + delay;
+    const o = ctx.createOscillator();
+    o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(this.dry);
+    o.start(t);
+    o.stop(t + dur + 0.02);
   }
 
   private knock() {

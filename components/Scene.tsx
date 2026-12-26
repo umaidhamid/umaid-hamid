@@ -10,7 +10,8 @@ import { PROJECTS } from "@/lib/content";
 import { ABOUT_Z, CAMERA, T, TALK, bookZ, live, range, smooth, type V3 } from "@/lib/story";
 import { ui, type Shot } from "@/lib/ui";
 import Hallway from "./scene/Hallway";
-import { MOBILE, roomHidden, warmup } from "./scene/kit";
+import { curtain } from "./scene/Details";
+import { MOBILE, motion, roomHidden, warmup } from "./scene/kit";
 import Room from "./scene/Room";
 import Umaid from "./scene/Umaid";
 import { beach } from "./scene/Outside";
@@ -78,9 +79,6 @@ function startTier(ctx: WebGLRenderingContext | WebGL2RenderingContext) {
 
 /** A diary or a card covers the view (the skills panel doesn't count: it drives the wall TV, which shows). */
 const covered = (s: { panel: string | null }) => !!s.panel && s.panel !== "skills";
-
-/** Until when something on screen is still moving: CameraRig keeps this up to date (glides, drags, zoom). */
-const motion = { until: 0 };
 
 /**
  * Draws the frames. At the full rate while anything moves (the arrival scrolling, a camera glide, a drag or a
@@ -235,10 +233,11 @@ function Warmup() {
 /** Daylight from outside fades when the curtains close or the lights go off. */
 function Daylight() {
   useFrame(({ scene }, dt) => {
-    const { curtains, lights } = ui.get();
-    // ambient = daylight through the window + bounce from the room's own lights; both off is properly dim
+    const { lights } = ui.get();
+    // ambient = daylight through the window (as far as the curtains are open) + bounce from the room's own lights;
+    // both off is properly dim
     const lit = (lights.ceiling ? 0.6 : 0) + (lights.pendants ? 0.25 : 0) + (lights.lamp ? 0.15 : 0);
-    const target = 0.5 * ((curtains ? 1 : 0.15) * 0.55 + lit * 0.55);
+    const target = 0.5 * ((0.15 + 0.85 * curtain.open) * 0.55 + lit * 0.55);
     scene.environmentIntensity = THREE.MathUtils.damp(scene.environmentIntensity, target, 3, dt);
   });
   return null;

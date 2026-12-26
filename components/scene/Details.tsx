@@ -8,7 +8,7 @@ import { PROFILE } from "@/lib/content";
 import { sound } from "@/lib/sound";
 import { ui, useUI } from "@/lib/ui";
 import { Interactive } from "./Interactive";
-import { LED, Static, WALNUT, blackMetal, brass, usePBR } from "./kit";
+import { LED, Static, WALNUT, blackMetal, brass, motion, usePBR } from "./kit";
 
 
 type GroupProps = ThreeElements["group"];
@@ -580,6 +580,11 @@ export function Books({ rows, seed = 3 }: { rows: BookRow[]; seed?: number }) {
 
 // ---------- window wall ----------
 
+/** How far open the curtains are right now (0 closed … 1 open). The daylight in the room follows it. */
+export const curtain = { open: 1, from: 1, to: 1, start: 0, ms: 1 };
+const CURTAIN_MS = 2600; // a full open or close: a slow, motorised glide
+const glide = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2); // eases out of rest and into it
+
 /** Pleated sheer curtain: a plane with gentle folds. */
 function useDrape(width: number, height: number) {
   return useMemo(() => {
@@ -603,16 +608,23 @@ export function GlassWall({ x, z0, z1, height = 3 }: { x: number; z0: number; z1
   const right = useRef<THREE.Group>(null!);
   const width = z0 - z1;
   const mid = (z0 + z1) / 2;
-  useFrame((_, dt) => {
-    // open: gathered at the ends; closed: each covers half of the glass
-    const isOpen = ui.get().curtains;
-    const span = isOpen ? 0.55 : width / 2 + 0.1;
+  useFrame(() => {
+    // they glide along the track: easing out of rest and into it, taking as long as the distance needs
+    // (open: gathered at the ends; closed: each covers half of the glass)
+    const c = curtain;
+    const to = ui.get().curtains ? 1 : 0;
+    const now = performance.now();
+    if (to !== c.to) [c.from, c.to, c.start, c.ms] = [c.open, to, now, CURTAIN_MS * Math.max(0.3, Math.abs(to - c.open))];
+    const k = Math.min(1, (now - c.start) / c.ms);
+    c.open = c.from + (c.to - c.from) * glide(k);
+    if (k < 1) motion.until = Math.max(motion.until, now + 100);
+    const span = THREE.MathUtils.lerp(width / 2 + 0.1, 0.55, c.open);
     for (const [g, end, dir] of [
       [left.current, z0, -1],
       [right.current, z1, 1],
     ] as const) {
-      g.scale.x = THREE.MathUtils.damp(g.scale.x, span, 3, dt);
-      g.position.z = end + (dir * g.scale.x) / 2;
+      g.scale.x = span;
+      g.position.z = end + (dir * span) / 2;
     }
   });
   const mullions = Math.max(2, Math.round(width / 1.15));
@@ -641,7 +653,7 @@ export function GlassWall({ x, z0, z1, height = 3 }: { x: number; z0: number; z1
         label={open ? "Curtains · click to close" : "Curtains · click to open"}
         onSelect={() => {
           ui.set({ curtains: !ui.get().curtains });
-          sound.rustle();
+          sound.curtain();
         }}
         pop={1.0}
       >
@@ -670,9 +682,7 @@ export function GlassWall({ x, z0, z1, height = 3 }: { x: number; z0: number; z1
 function WindowLight({ x, z, height }: { x: number; z: number; width: number; height: number }) {
   const ref = useRef<THREE.SpotLight>(null!);
   const target = useMemo(() => new THREE.Object3D(), []);
-  useFrame((_, dt) => {
-    ref.current.intensity = THREE.MathUtils.damp(ref.current.intensity, ui.get().curtains ? 45 : 4, 3, dt); // sheers soften the daylight
-  });
+  useFrame(() => void (ref.current.intensity = 4 + 41 * curtain.open)); // the sheers soften the daylight as they close
   return (
     <>
       <primitive object={target} position={[x - 3, 0.6, z]} />

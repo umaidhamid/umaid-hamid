@@ -70,7 +70,7 @@ export const NODES: Record<string, Node> = {
 
   "after-chess": { say: "I'll be waiting for your challenge. Good luck! What else would you like to see?", act: "wave", choices: [projects, about, contact, look] },
 
-  look: { say: "Go ahead, make yourself at home. Try the light switches, the curtains, the record player… anything!", shot: "look", choices: [{ label: "I'm done looking around", go: "back" }] },
+  look: { say: "Go ahead, make yourself at home. Try the light switches, the curtains, the record player, the door… anything!", shot: "look", choices: [{ label: "I'm done looking around", go: "back" }] },
   back: { say: "Welcome back! What would you like to do next?", act: "nod", choices: [projects, about, skills, contact, chess, look] },
   bye: { say: `Thanks for stopping by, it was nice meeting you! Knock anytime. – ${PROFILE.firstName}`, act: "wave", choices: [look, { label: "Start over", go: "hub" }] },
 };

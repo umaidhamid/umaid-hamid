@@ -2,15 +2,15 @@
 
 import { RoundedBox } from "@react-three/drei";
 import { useFrame, type ThreeElements } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type Ref } from "react";
 import * as THREE from "three";
 import { PROFILE } from "@/lib/content";
 import { sound } from "@/lib/sound";
 import { T, live, range, smooth } from "@/lib/story";
-import { ui } from "@/lib/ui";
+import { ui, useUI } from "@/lib/ui";
 import { Art, Fluted, LedStrip, canvas, seeded, texture } from "./Details";
-import { Interactive, Occluder } from "./Interactive";
-import { CEILING, LED, Label, MODELS, Model, Static, WALNUT, blackMetal, brass, hallHidden, useCull, usePBR } from "./kit";
+import { Interactive } from "./Interactive";
+import { CEILING, LED, Label, MODELS, Model, Static, WALNUT, blackMetal, brass, hallHidden, motion, useCull, usePBR } from "./kit";
 
 // The corridor outside Umaid's door (z 0..5, x -1.5..1.5, ceiling 2.6): a penthouse entrance in marble, walnut and
 // brass. The door is in the front wall (z = 0, opening x -0.5..0.5, y 0..2.1). A phone held upright sees little more
@@ -661,11 +661,82 @@ function Sconce(props: GroupProps) {
   );
 }
 
+const OPEN = 1.75; // how far the door swings into the room (radians)
+const swingMs = (angle: number) => 650 + 950 * (angle / OPEN); // a heavy door: a full swing takes 1.6 s
+const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
+const HIT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }); // invisible, but can be tapped
+
+/** The smart lock's face: a slim panel of black glass with a status ring (green open, red locked). Faces +z. */
+function LockFace({ ring }: { ring: Ref<THREE.MeshStandardMaterial> }) {
+  return (
+    <>
+      <mesh position-z={0.006}>
+        <boxGeometry args={[0.058, 0.165, 0.012]} />
+        <meshStandardMaterial color="#0e0e10" metalness={0.5} roughness={0.16} />
+      </mesh>
+      <mesh position={[0, 0.045, 0.0125]}>
+        <torusGeometry args={[0.011, 0.0018, 8, 32]} />
+        <meshStandardMaterial ref={ring} color="#111" emissive="#3fdc8a" emissiveIntensity={2.4} />
+      </mesh>
+    </>
+  );
+}
+
+/**
+ * The front door. During the arrival the scroll swings it open. Once the visitor is inside it's theirs: click it
+ * to close or open it, and use the smart lock on its inside to lock it (it rattles if tried then) or unlock it.
+ */
 function Door() {
   const ref = useRef<THREE.Group>(null!);
+  const knob = useRef<THREE.Group>(null!);
+  const ringOut = useRef<THREE.MeshStandardMaterial>(null);
+  const ringIn = useRef<THREE.MeshStandardMaterial>(null);
   const walnut = usePBR("black_walnut_veneer_01", 1, 2);
-  // swings into the room as you scroll
-  useFrame(() => (ref.current.rotation.y = smooth(range(live.current, ...T.doorOpen)) * 1.75));
+  const door = useUI((s) => s.door);
+  const inside = useUI((s) => !!s.talk);
+  const swing = useRef({ angle: 0, from: 0, to: 0, start: 0, ms: 1 });
+
+  useFrame((_, dt) => {
+    const { talk, door } = ui.get();
+    const s = swing.current;
+    const now = performance.now();
+    if (!talk) s.angle = s.to = smooth(range(live.current, ...T.doorOpen)) * OPEN; // the arrival: it opens as you scroll
+    else {
+      const to = door === "open" ? OPEN : 0;
+      if (to !== s.to) [s.from, s.to, s.start, s.ms] = [s.angle, to, now, swingMs(Math.abs(to - s.angle))];
+      const k = Math.min(1, (now - s.start) / s.ms);
+      s.angle = s.from + (s.to - s.from) * ease(k);
+      if (k < 1) motion.until = Math.max(motion.until, now + 100);
+    }
+    ref.current.rotation.y = s.angle;
+    knob.current.rotation.z = THREE.MathUtils.damp(knob.current.rotation.z, door === "locked" ? Math.PI / 2 : 0, 9, dt); // the lock turns its own knob
+  });
+  useEffect(() => {
+    for (const r of [ringOut, ringIn]) r.current?.emissive.set(door === "locked" ? "#ff5247" : "#3fdc8a");
+  }, [door]);
+
+  const pressDoor = () => {
+    const { talk, door } = ui.get();
+    if (!talk) return sound.tap(); // from the hallway: a knock
+    if (door === "locked") return sound.rattle();
+    if (door === "shut") {
+      ui.set({ door: "open" });
+      return sound.doorOpen();
+    }
+    ui.set({ door: "shut" });
+    window.setTimeout(() => sound.doorShut(), swingMs(swing.current.angle) - 80); // as it meets the frame
+  };
+  const pressLock = () => {
+    const d = ui.get().door;
+    if (d === "open") return sound.click(); // it only locks a closed door
+    const lock = d === "shut";
+    ui.set({ door: lock ? "locked" : "shut" });
+    sound.lock(lock);
+    if (lock) ui.set({ say: { text: "Locked! Now nobody can interrupt us.", at: performance.now() + 900 } });
+  };
+  const doorLabel = !inside ? "Door · scroll down to knock" : door === "open" ? "Door · click to close" : door === "shut" ? "Door · click to open" : "Door · locked (unlock it first)";
+  const lockLabel = door === "open" ? "Smart lock · close the door first" : door === "shut" ? "Smart lock · click to lock" : "Smart lock · click to unlock";
+
   return (
     <group userData={{ noMerge: true }}>
       {/* slim black frame around the opening on the room side (the hallway side has the bronze casing) */}
@@ -683,12 +754,43 @@ function Door() {
       </group>
 
       <group ref={ref} position={[-0.5, 0, 0]}>
-        <Occluder>
+        <Interactive name="door" label={doorLabel} onSelect={pressDoor} pop={1}>
           <mesh position={[0.5, 1.05, 0]} castShadow receiveShadow>
             <boxGeometry args={[1, 2.1, 0.05]} />
             <meshStandardMaterial {...walnut} color={WALNUT} />
           </mesh>
-        </Occluder>
+        </Interactive>
+        {/* the smart lock, outside: black glass, its status ring and a brass key cylinder */}
+        <group position={[0.86, 1.62, 0.025]}>
+          <LockFace ring={ringOut} />
+          <mesh position={[0, -0.035, 0.014]} rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.011, 0.011, 0.006, 24]} />
+            <meshStandardMaterial {...brass} roughness={0.25} />
+          </mesh>
+          <mesh position={[0, -0.035, 0.0175]}>
+            <boxGeometry args={[0.0018, 0.011, 0.001]} />
+            <meshStandardMaterial color="#1a1208" />
+          </mesh>
+        </group>
+        {/* and inside: the same panel with a thumb-turn that the lock turns by itself; this side is the visitor's to use */}
+        <group position={[0.86, 1.62, -0.025]} rotation-y={Math.PI}>
+          <Interactive name="door-lock" label={lockLabel} onSelect={pressLock} pop={1.08}>
+            <LockFace ring={ringIn} />
+            <group ref={knob} position-y={-0.035}>
+              <mesh position-z={0.014} rotation-x={Math.PI / 2}>
+                <cylinderGeometry args={[0.016, 0.016, 0.004, 28]} />
+                <meshStandardMaterial {...brass} roughness={0.25} />
+              </mesh>
+              <mesh position-z={0.019}>
+                <boxGeometry args={[0.008, 0.03, 0.008]} />
+                <meshStandardMaterial {...brass} roughness={0.25} />
+              </mesh>
+            </group>
+            <mesh position-z={0.02} material={HIT}>
+              <planeGeometry args={[0.16, 0.3]} />
+            </mesh>
+          </Interactive>
+        </group>
         {/* long brass pull bars on both faces */}
         {[1, -1].map((s) => (
           <group key={s} position={[0.86, 1.05, s * 0.025]}>

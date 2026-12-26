@@ -29,6 +29,19 @@ export const T = {
   turn: [0.37, 0.41], // Umaid turns his chair to you
 } as const;
 
+// The story's own pace: the most progress it may play per second, from each point on. However fast the page is
+// flicked, every moment still happens at a natural speed (the walk, the knocks, the door, the sweep, his words);
+// Skip intro is there for skipping it.
+const PACE: [number, number][] = [
+  [0, 0.05], // walking up to the door
+  [0.055, 0.035], // the hand comes up, three knocks, "Come in!"
+  [0.15, 0.04], // the door swings open, stepping in
+  [0.235, 0.05], // the sweep through the room
+  [0.37, 0.03], // he turns his chair to you
+  [0.41, 0.02], // hello and who he is: time to read it and hear it
+];
+export const pace = (p: number) => PACE.reduce((v, [from, speed]) => (p >= from ? speed : v), PACE[0][1]);
+
 export const DIALOGUE = [
   { from: 0.125, to: 0.2, who: "From inside", text: "Come in!" },
   { from: 0.415, to: 0.44, who: "You", text: `Hey! Is this ${PROFILE.firstName}'s room?` },

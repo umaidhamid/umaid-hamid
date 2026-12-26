@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { Component, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { sound } from "@/lib/sound";
-import { INTRO_END, SCROLL_SCREENS, live } from "@/lib/story";
+import { INTRO_END, SCROLL_SCREENS, live, pace } from "@/lib/story";
 import { go } from "@/lib/talk";
 import { ui } from "@/lib/ui";
 import Overlay from "./Overlay";
@@ -71,16 +71,19 @@ export default function Experience() {
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      const k = 1 - Math.exp(-((now - last) / 1000) * rate);
+      const dt = Math.min(0.1, (now - last) / 1000); // (back from a hidden tab: no jump)
+      const k = 1 - Math.exp(-dt * rate);
       last = now;
-      live.current += (live.target - live.current) * k;
+      // the story never plays faster than its own pace, however fast the page is flicked (rewinding: up to 3× that)
+      const top = pace(live.current) * dt;
+      live.current += Math.min(top, Math.max(-3 * top, (live.target - live.current) * k));
       live.px += (live.mx - live.px) * k;
       live.py += (live.my - live.py) * k;
       sound.update(live.current);
       // arrival over: start the conversation; scrolling back up leaves it
       const { talk: talking, ready } = ui.get();
       if (!talking && ready && live.current > INTRO_END - 0.004) go("hub"); // not behind the loading screen
-      else if (talking && live.target < INTRO_END - 0.03) ui.set({ talk: null, panel: null, heard: null, say: null, act: null, shot: "talk" });
+      else if (talking && live.target < INTRO_END - 0.03) ui.set({ talk: null, panel: null, heard: null, say: null, act: null, shot: "talk", door: "open" });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);

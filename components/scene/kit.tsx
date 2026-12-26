@@ -95,6 +95,9 @@ export function Model({ url, shadow = false, ...props }: { url: string; shadow?:
 /** While the loading screen warms up, everything is drawn (nothing hidden), so every shader and mesh gets ready. */
 export const warmup = { all: false };
 
+/** Until when something on screen is still moving (the camera, the door, the curtains): frames at the full rate till then. */
+export const motion = { until: 0 };
+
 /** Phones and tablets (touch-first): a lighter way to draw the same scene, sharper and smoother there (see Scene). */
 export const MOBILE = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 

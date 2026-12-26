@@ -8,13 +8,13 @@ An interactive portfolio you walk into. Knock on the door, step into a beach-sid
 
 ## The experience
 
-- **Arrival:** scrolling walks you to the door. You knock three times and hear "Come in!". The camera sweeps the room, then Umaid turns his chair to greet you. *Skip intro* jumps straight to him.
+- **Arrival:** scrolling walks you to the door. You knock three times and hear "Come in!". The camera sweeps the room, then Umaid turns his chair to greet you. However fast you scroll, each moment plays at its own pace; *Skip intro* jumps straight to him.
 - **Conversation:** Umaid speaks and you pick an answer. Each choice moves the camera, makes him gesture and can open a panel. Closing the panel brings the talk back to him.
 - **Diaries:** *About me* tells his story year by year. *Projects* gives each project a spread with a screenshot, features, tech and a link. Both open as books whose pages fold over like paper: drag a corner (it lifts as the mouse nears it), swipe on a phone, tap near the edge, or use the arrow keys.
 - **Skills:** a wall TV and an on-screen panel that stay in sync.
 - **Contact:** a business card that flips over, and a *Write to me* form that emails Umaid.
 - **Chess:** live ratings from Chess.com and a one-click challenge.
-- **Look around:** drag (or swipe) to look, and pinch to zoom in and out (on a laptop: pinch the trackpad, or scroll in *Look around*). The light switches, curtains, record player, fireplace, doorbell and ukulele all work, and some objects can be picked up.
+- **Look around:** drag (or swipe) to look, and pinch to zoom in and out (on a laptop: pinch the trackpad, or scroll in *Look around*). The light switches, curtains, record player, fireplace, doorbell and ukulele all work, and some objects can be picked up. Turn round to the front door to close it, lock it with its smart lock, unlock it and open it again.
 - **Sound:** made in code with the Web Audio API: knocks, footsteps, waves, the fire and music. It's off until the visitor turns it on, and the music stays off until they ask for it: once they're inside, a notification offers it, and the record player turns it on and off.
 - **Voiceover:** with the sound on, every line is spoken by the browser's own speech engine (Web Speech API). Umaid and the visitor each have their own voice, the most natural ones the device offers (an Indian English man for Umaid where there is one). They take turns, and the music dips while they talk.
 - **Phones:** back and forward buttons on the left step through the story. In the room a swipe looks around and two fingers zoom, the answers sit two to a row, and the diaries show one page at a time, turned with a swipe.
@@ -100,7 +100,7 @@ avatar/model.glb          the original avatar export; the site loads its compres
 
 ## How it works
 
-- **Scroll drives only the arrival.** Story progress runs from 0 to 0.5 over the page's height. It lives in a plain object (`live` in `lib/story.ts`) that is eased every frame, outside React. The 3D scene reads it without re-rendering.
+- **Scroll drives only the arrival.** Story progress runs from 0 to 0.5 over the page's height. It lives in a plain object (`live` in `lib/story.ts`) that is eased every frame, outside React. The 3D scene reads it without re-rendering. Each moment has a top speed (`PACE` in `lib/story.ts`), so a fast flick of the page still plays the story out naturally instead of fast-forwarding it.
 - **After the arrival, a conversation graph takes over.** Each node in `lib/talk.ts` has a line, choices, a camera shot, a gesture and an optional panel.
 - **Shared state** (lights, curtains, the open panel, the current node) lives in the small external store in `lib/ui.ts`. Components subscribe to just the values they need.
 - **Performance** is tuned for laptops with integrated graphics:

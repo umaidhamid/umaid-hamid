@@ -9,7 +9,7 @@ import { ABOUT_Z, bookZ } from "@/lib/story";
 import { go } from "@/lib/talk";
 import { ui } from "@/lib/ui";
 import LuxuryDesk from "./Desk";
-import { Art, Books, Fluted, GlassWall, LedStrip, Pendants, Rug, Turntable } from "./Details";
+import { Art, Books, Fluted, GlassWall, LedStrip, Pendants, Rug, Turntable, curtain } from "./Details";
 import { Inspectable, Interactive, Occluder } from "./Interactive";
 import { CEILING, GREIGE, Label, MODELS, MOBILE, Model, Static, blackMetal, brass, roomHidden, useCull, usePBR } from "./kit";
 import { CoffeeTableDecor, Fireplace, Ukulele, VintageCamera, WallPanel } from "./Lounge";
@@ -212,10 +212,7 @@ function Shell() {
 function Lights() {
   const floor = useMemo(() => new THREE.Object3D(), []);
   const sun = useRef<THREE.SpotLight>(null!);
-  useFrame((_, dt) => {
-    const { curtains } = ui.get();
-    sun.current.intensity = THREE.MathUtils.damp(sun.current.intensity, curtains ? 950 : 45, 3, dt); // sheers soften the sun
-  });
+  useFrame(() => void (sun.current.intensity = 45 + 905 * curtain.open)); // the sheers soften the sun as they close
   return (
     <>
       {/* golden-hour sun, low over the sea, the one light that casts shadows (through the glass only) */}
